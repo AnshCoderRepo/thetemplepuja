@@ -5,6 +5,7 @@ import { DevoteeSignupForm } from "@/features/auth";
 export const metadata: Metadata = {
   title: "Devotee Signup | templepujasewa",
   description: "Create your devotee profile on templepujasewa spiritual platform.",
+  robots: { index: false, follow: false },
 };
 
 

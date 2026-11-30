@@ -11,7 +11,6 @@ import {
   ExternalLink,
   Flame,
   Globe,
-  HeartHandshake,
   Info,
   Mail,
   MapPin,
@@ -21,6 +20,11 @@ import {
   ShieldCheck,
   Sparkles,
   X,
+  BookOpen,
+  HelpCircle,
+  ChevronDown,
+  ArrowRight,
+  Award,
 } from "lucide-react";
 import {
   getLocalizedPoojaDescription,
@@ -35,22 +39,35 @@ import {
   type Temple,
 } from "@/lib/data";
 import { useCatalog } from "@/features/catalog";
-import { useI18n } from "@/components/providers";
+import { useI18n, useBookingModal } from "@/components/providers";
 import { PoojaImage, TempleImage } from "@/components/common";
 import { formatINR } from "@/lib/format";
-import { trackViewContent } from "@/lib/meta-pixel";
+import { trackViewContent, trackBookingStart } from "@/lib/meta-pixel";
+import { trackPujaView, trackBookingCtaClick } from "@/lib/gtag";
+import {
+  getTempleFestivals,
+  getTempleFaqs,
+  getRelatedTemplesForTemple,
+  getRelatedBlogsForTemple,
+} from "@/lib/temple-content";
+import type { BlogPost } from "@/lib/blog-data";
 
 interface TempleDetailClientProps {
   initialTemple: Temple;
   initialPoojas: Pooja[];
+  initialTemples?: Temple[];
+  initialBlogs?: BlogPost[];
 }
 
 export default function TempleDetailClient({
   initialTemple,
   initialPoojas,
+  initialTemples,
+  initialBlogs,
 }: TempleDetailClientProps) {
   const { temples: catalogTemples, poojas: catalogPoojas } = useCatalog();
   const { t, locale } = useI18n();
+  const { openBooking } = useBookingModal();
 
   // Pick live temple record if updated by admin in real-time, else fallback to initial
   const temple = useMemo(() => {
@@ -68,6 +85,11 @@ export default function TempleDetailClient({
         content_ids: [temple.slug],
         content_type: "temple",
       });
+      trackPujaView({
+        slug: temple.slug,
+        title: temple.name,
+        category: "Temple",
+      });
     }
   }, [temple]);
 
@@ -79,6 +101,22 @@ export default function TempleDetailClient({
   const relatedPoojas = useMemo(() => {
     return getRelatedPoojasForTemple(temple, allPoojas);
   }, [temple, allPoojas]);
+
+  const festivals = useMemo(() => getTempleFestivals(temple), [temple]);
+  const faqs = useMemo(() => getTempleFaqs(temple), [temple]);
+
+  const poolTemples = useMemo(() => {
+    if (catalogTemples && catalogTemples.length > 0) return catalogTemples;
+    return initialTemples || [];
+  }, [catalogTemples, initialTemples]);
+
+  const relatedTemples = useMemo(() => {
+    return getRelatedTemplesForTemple(temple, poolTemples, 2);
+  }, [temple, poolTemples]);
+
+  const relatedBlogs = useMemo(() => {
+    return getRelatedBlogsForTemple(temple, initialBlogs || [], 2);
+  }, [temple, initialBlogs]);
 
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
@@ -100,6 +138,21 @@ export default function TempleDetailClient({
     }
     return list;
   }, [temple]);
+
+  const handleBookPuja = (pujaSlug: string, pujaTitle: string, price: number) => {
+    trackBookingStart({
+      content_name: pujaTitle,
+      content_ids: [pujaSlug],
+      value: price,
+      currency: "INR",
+    });
+    trackBookingCtaClick({
+      slug: pujaSlug,
+      title: pujaTitle,
+      location: temple.name,
+    });
+    openBooking(pujaSlug);
+  };
 
   return (
     <div className="min-h-screen bg-slate-50/70 pt-20 sm:pt-32 md:pt-40 lg:pt-44 pb-24">
@@ -127,6 +180,7 @@ export default function TempleDetailClient({
             <TempleImage
               src={temple.image}
               alt={displayName}
+              priority={true}
               className="h-full w-full"
               imgClassName="object-cover"
             />
@@ -136,7 +190,7 @@ export default function TempleDetailClient({
             <div className="absolute top-4 left-4 right-4 z-10 flex items-center justify-between pointer-events-auto">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/80 backdrop-blur-md px-3 py-1 text-xs font-bold text-white border border-white/10 shadow-xs">
                 <Sparkles className="h-3.5 w-3.5 text-saffron-400" />
-                <span>{t("temples.verifiedShrine")}</span>
+                <span>{t("temples.verifiedShrine") || "Verified Sacred Shrine"}</span>
               </div>
 
               {temple.image && (
@@ -144,6 +198,7 @@ export default function TempleDetailClient({
                   type="button"
                   onClick={() => setPreviewImage(temple.image || null)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-white/20 backdrop-blur-md px-3 py-1 text-xs font-bold text-white border border-white/20 shadow-xs hover:bg-white/30 transition-all cursor-pointer"
+                  title="View Photo"
                 >
                   <Maximize2 className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">View Photo</span>
@@ -185,7 +240,7 @@ export default function TempleDetailClient({
             <div className="p-4 sm:p-5 space-y-1">
               <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-saffron-600" />
-                <span>{t("temples.timings")}</span>
+                <span>{t("temples.timings") || "Darshan Timings"}</span>
               </span>
               <p className="text-xs sm:text-sm font-bold text-ink leading-tight">
                 {temple.timings || "Open for Morning & Evening Aarti"}
@@ -196,7 +251,7 @@ export default function TempleDetailClient({
             <div className="p-4 sm:p-5 space-y-1">
               <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-saffron-600" />
-                <span>{t("temples.openingDays")}</span>
+                <span>{t("temples.openingDays") || "Open Days"}</span>
               </span>
               <p className="text-xs sm:text-sm font-bold text-ink leading-tight">
                 {temple.openingDays || "Open all 7 days"}
@@ -207,7 +262,7 @@ export default function TempleDetailClient({
             <div className="p-4 sm:p-5 space-y-1">
               <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider flex items-center gap-1.5">
                 <Building2 className="h-3.5 w-3.5 text-saffron-600" />
-                <span>{t("temples.deity")}</span>
+                <span>{t("temples.deity") || "Principal Deity"}</span>
               </span>
               <p className="text-xs sm:text-sm font-bold text-ink leading-tight">
                 {temple.deity}
@@ -224,13 +279,13 @@ export default function TempleDetailClient({
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-saffron-600 hover:bg-saffron-700 text-white font-bold text-xs py-2 px-3 shadow-xs transition-colors"
                 >
                   <Navigation className="h-3.5 w-3.5" />
-                  <span>{t("temples.getDirections")}</span>
+                  <span>{t("temples.getDirections") || "Get Directions"}</span>
                 </a>
               ) : (
                 <div className="space-y-1">
                   <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-saffron-600" />
-                    <span>{t("temples.location")}</span>
+                    <span>{t("temples.location") || "Location"}</span>
                   </span>
                   <p className="text-xs font-bold text-ink leading-tight">
                     {temple.city}, {temple.state}
@@ -243,7 +298,7 @@ export default function TempleDetailClient({
 
         {/* 2-Column Content Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
-          {/* Main Column (2/3 width) */}
+          {/* ── Main Column (2/3 width) ── */}
           <div className="lg:col-span-2 space-y-8">
             {/* Overview & Spiritual Description */}
             <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
@@ -261,7 +316,7 @@ export default function TempleDetailClient({
               <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-saffron-600" />
-                  <span>{t("temples.history")}</span>
+                  <span>{t("temples.history") || "Temple History & Antiquity"}</span>
                 </h2>
                 <div className="text-xs sm:text-sm text-ink-soft leading-relaxed whitespace-pre-line bg-amber-50/40 rounded-2xl p-4 sm:p-5 border border-amber-200/60">
                   {displayHistory}
@@ -274,10 +329,31 @@ export default function TempleDetailClient({
               <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
                   <Flame className="h-5 w-5 text-saffron-600" />
-                  <span>{t("temples.significance")}</span>
+                  <span>{t("temples.significance") || "Religious Significance & Lore"}</span>
                 </h2>
                 <div className="text-xs sm:text-sm text-ink-soft leading-relaxed whitespace-pre-line bg-saffron-50/40 rounded-2xl p-4 sm:p-5 border border-saffron-200/60">
                   {displaySignificance}
+                </div>
+              </section>
+            )}
+
+            {/* Sacred Festivals Celebrated Here */}
+            {festivals.length > 0 && (
+              <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-saffron-600" />
+                  <span>Sacred Festivals & Celebrations</span>
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  {festivals.map((fest, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-2.5 rounded-xl border border-saffron-100 bg-saffron-50/30 p-3 text-xs sm:text-sm font-medium text-ink shadow-2xs"
+                    >
+                      <Sparkles className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
+                      <span className="leading-snug">{fest}</span>
+                    </div>
+                  ))}
                 </div>
               </section>
             )}
@@ -287,7 +363,7 @@ export default function TempleDetailClient({
               <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
                   <Info className="h-5 w-5 text-saffron-600" />
-                  <span>{t("temples.guidance")}</span>
+                  <span>{t("temples.guidance") || "Visitor Guidance & Etiquette"}</span>
                 </h2>
                 <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
                   {displayGuidance}
@@ -295,13 +371,38 @@ export default function TempleDetailClient({
               </section>
             )}
 
+            {/* Booking Information & Devotee Journey */}
+            <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/40 via-white to-amber-50/30 p-6 sm:p-8 shadow-card space-y-4">
+              <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
+                <Award className="h-4 w-4 text-emerald-600" />
+                <span>Sanctum Seva Guarantee</span>
+              </div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                How Online Puja at {displayName} Works
+              </h2>
+              <p className="text-xs sm:text-sm text-ink-soft leading-relaxed">
+                Devotees unable to travel to {temple.city} can experience authentic Vedic ceremonies performed inside this holy shrine. Authorized Shastri Ji invokes your family gotra and names in the sacred Sankalp, followed by live streaming / HD video proof and consecrated prasad delivery directly to your home.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
+                  ✅ 100% Inside Sanctum Performance
+                </div>
+                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
+                  ✅ Family Gotra & Name Sankalp
+                </div>
+                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
+                  ✅ Sacred Prasad Shipped to Home
+                </div>
+              </div>
+            </section>
+
             {/* Sacred Photo Gallery */}
             {allImages.length > 0 && (
               <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
                     <Maximize2 className="h-5 w-5 text-saffron-600" />
-                    <span>{t("temples.gallery")}</span>
+                    <span>{t("temples.gallery") || "Temple Gallery"}</span>
                   </h2>
                   <span className="text-xs font-semibold text-ink-soft">
                     {allImages.length} Photographs
@@ -328,9 +429,127 @@ export default function TempleDetailClient({
                 </div>
               </section>
             )}
+
+            {/* Frequently Asked Questions (FAQ) */}
+            {faqs.length > 0 && (
+              <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
+                <div className="flex items-center gap-2 text-saffron-800 font-bold text-xs uppercase tracking-wider">
+                  <HelpCircle className="h-4 w-4 text-saffron-600" />
+                  <span>Devotee Inquiries</span>
+                </div>
+                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                  Frequently Asked Questions About {displayName}
+                </h2>
+                <div className="space-y-3 pt-2">
+                  {faqs.map((f, idx) => (
+                    <details
+                      key={idx}
+                      className="group rounded-2xl border border-saffron-100 bg-saffron-50/20 p-4 transition-all open:bg-saffron-50/50 open:border-saffron-300"
+                    >
+                      <summary className="flex cursor-pointer items-center justify-between gap-3 font-bold text-sm text-slate-900 list-none select-none">
+                        <span>{f.question}</span>
+                        <ChevronDown className="h-4 w-4 text-saffron-600 shrink-0 transition-transform duration-200 group-open:rotate-180" />
+                      </summary>
+                      <p className="mt-2.5 pt-2.5 border-t border-saffron-100 text-xs sm:text-sm text-ink-soft leading-relaxed">
+                        {f.answer}
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Related Sacred Temples */}
+            {relatedTemples.length > 0 && (
+              <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <Building2 className="h-5 w-5 text-saffron-600" />
+                    <span>Other Sacred Holy Kshetras</span>
+                  </h2>
+                  <Link
+                    href="/temples"
+                    className="text-xs font-bold text-saffron-700 hover:text-saffron-800 transition-colors flex items-center gap-1"
+                  >
+                    <span>View All Temples</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {relatedTemples.map((rt) => (
+                    <Link
+                      key={rt.slug}
+                      href={`/temples/${rt.slug}`}
+                      className="group flex items-center gap-3.5 rounded-2xl border border-saffron-100 bg-cream/20 p-3 hover:border-saffron-400 hover:bg-saffron-50/50 transition-all"
+                    >
+                      <div className="relative h-16 w-16 rounded-xl overflow-hidden shrink-0 border border-saffron-200 bg-slate-900">
+                        <TempleImage
+                          src={rt.image}
+                          alt={rt.name}
+                          className="h-full w-full"
+                          imgClassName="object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[10px] font-bold text-saffron-800 uppercase tracking-wider block">
+                          {rt.city}, {rt.state}
+                        </span>
+                        <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-saffron-700 transition-colors truncate">
+                          {rt.name}
+                        </h3>
+                        <span className="text-[11px] text-ink-soft block truncate mt-0.5">
+                          {rt.deity}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Related Blog Guides */}
+            {relatedBlogs.length > 0 && (
+              <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-saffron-600" />
+                    <span>Devotional Guides & Articles</span>
+                  </h2>
+                  <Link
+                    href="/blog"
+                    className="text-xs font-bold text-saffron-700 hover:text-saffron-800 transition-colors flex items-center gap-1"
+                  >
+                    <span>Read Devotional Blog</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {relatedBlogs.map((b) => (
+                    <Link
+                      key={b.slug}
+                      href={`/blog/${b.slug}`}
+                      className="group flex flex-col justify-between rounded-2xl border border-saffron-100 bg-cream/20 p-4 hover:border-saffron-400 hover:bg-saffron-50/50 transition-all"
+                    >
+                      <div>
+                        <span className="text-[10px] font-bold text-saffron-800 uppercase tracking-wider block mb-1">
+                          {b.category} • {b.readTime}
+                        </span>
+                        <h3 className="font-display text-sm font-bold text-slate-900 group-hover:text-saffron-700 transition-colors line-clamp-2 leading-snug">
+                          {b.title}
+                        </h3>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-saffron-600 pt-3 border-t border-saffron-100 mt-3">
+                        <span>Read Guide</span>
+                        <ArrowRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
 
-          {/* Sidebar Column (1/3 width) */}
+          {/* ── Sidebar Column (1/3 width) ── */}
           <div className="space-y-6">
             {/* Contact & Location Card */}
             <div className="rounded-3xl border border-saffron-200/80 bg-white p-6 shadow-card space-y-4">
@@ -361,7 +580,7 @@ export default function TempleDetailClient({
                       className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-saffron-300 bg-saffron-50/70 hover:bg-saffron-100 text-saffron-800 font-bold text-xs py-2.5 transition-colors cursor-pointer"
                     >
                       <Navigation className="h-3.5 w-3.5 text-saffron-600" />
-                      <span>{t("temples.getDirections")}</span>
+                      <span>{t("temples.getDirections") || "Get Directions"}</span>
                       <ExternalLink className="h-3 w-3 text-saffron-500" />
                     </a>
                   </div>
@@ -370,7 +589,7 @@ export default function TempleDetailClient({
                 {temple.contactPhone && (
                   <div className="pt-2 border-t border-saffron-100">
                     <span className="font-bold text-ink-soft block uppercase tracking-wider text-[10px]">
-                      {t("temples.helpline")}
+                      {t("temples.helpline") || "Temple Helpline"}
                     </span>
                     <a
                       href={`tel:${temple.contactPhone}`}
@@ -400,7 +619,7 @@ export default function TempleDetailClient({
                 {temple.officialWebsite && (
                   <div className="pt-2 border-t border-saffron-100">
                     <span className="font-bold text-ink-soft block uppercase tracking-wider text-[10px]">
-                      {t("temples.officialWebsite")}
+                      {t("temples.officialWebsite") || "Official Trust Website"}
                     </span>
                     <a
                       href={temple.officialWebsite}
@@ -422,7 +641,7 @@ export default function TempleDetailClient({
               <div className="flex items-center justify-between pb-2 border-b border-saffron-100">
                 <h3 className="font-display text-base font-bold text-ink flex items-center gap-2">
                   <Flame className="h-4 w-4 text-saffron-600" />
-                  <span>{t("temples.relatedPujas")}</span>
+                  <span>{t("temples.relatedPujas") || "Pujas Performed Here"}</span>
                 </h3>
                 <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                   {relatedPoojas.length} Available
@@ -454,8 +673,8 @@ export default function TempleDetailClient({
                       >
                         <div className="flex items-start gap-3">
                           <Link
-                            href={`/book/${puja.slug}`}
-                            aria-label={`${t("temples.bookPuja")}: ${pTitle}`}
+                            href={`/puja/${puja.slug}`}
+                            aria-label={`View ${pTitle}`}
                             className="relative h-14 w-14 rounded-xl overflow-hidden shrink-0 border border-saffron-200 bg-slate-900 block cursor-pointer transition-transform hover:scale-105"
                           >
                             <PoojaImage
@@ -467,12 +686,12 @@ export default function TempleDetailClient({
                             />
                           </Link>
                           <div className="flex-1 min-w-0">
-                            <h4
-                              title={pTitle}
-                              className="font-bold text-xs text-ink line-clamp-2 leading-snug break-words"
+                            <Link
+                              href={`/puja/${puja.slug}`}
+                              className="font-bold text-xs text-ink hover:text-saffron-700 line-clamp-2 leading-snug break-words block transition-colors"
                             >
                               {pTitle}
-                            </h4>
+                            </Link>
                             <p className="text-[11px] text-ink-soft line-clamp-1 mt-0.5">
                               {pDesc}
                             </p>
@@ -482,13 +701,22 @@ export default function TempleDetailClient({
                           </div>
                         </div>
 
-                        <Link
-                          href={`/book/${puja.slug}`}
-                          className="w-full inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 text-white font-bold text-xs py-2 shadow-xs transition-all"
-                        >
-                          <span>{t("temples.bookPuja")}</span>
-                          <span aria-hidden="true">→</span>
-                        </Link>
+                        <div className="flex items-center gap-2 pt-1">
+                          <Link
+                            href={`/puja/${puja.slug}`}
+                            className="flex-1 inline-flex items-center justify-center rounded-xl border border-saffron-300 bg-white hover:bg-saffron-50 text-saffron-900 font-bold text-xs py-2 transition-all text-center"
+                          >
+                            Details
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleBookPuja(puja.slug, pTitle, puja.price)}
+                            className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 text-white font-bold text-xs py-2 shadow-xs transition-all cursor-pointer"
+                          >
+                            <span>{t("temples.bookPuja") || "Book Now"}</span>
+                            <span aria-hidden="true">→</span>
+                          </button>
+                        </div>
                       </div>
                     );
                   })}

@@ -179,17 +179,19 @@ export default function Footer() {
                   <YouTubeIcon className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
                 </a>
 
-                {/* WhatsApp Channel */}
-                <a
-                  href={channelUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Join Official WhatsApp Channel"
-                  aria-label="Join WhatsApp Channel"
-                  className="group inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition-all duration-200 hover:scale-110 hover:shadow-md hover:shadow-emerald-500/30 active:scale-95"
-                >
-                  <WhatsAppIcon className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
-                </a>
+                {/* WhatsApp Channel (Rendered only when valid and non-placeholder) */}
+                {channelUrl && !channelUrl.includes("example") && (
+                  <a
+                    href={channelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Join Official WhatsApp Channel"
+                    aria-label="Join WhatsApp Channel"
+                    className="group inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#25D366] text-white shadow-sm transition-all duration-200 hover:scale-110 hover:shadow-md hover:shadow-emerald-500/30 active:scale-95"
+                  >
+                    <WhatsAppIcon className="h-4 w-4 transition-transform duration-200 group-hover:scale-110" />
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -243,8 +245,28 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/contact" className="hover:text-saffron-400 transition-colors">
+                  Contact Us
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacy-policy" className="hover:text-saffron-400 transition-colors">
-                  Privacy &amp; Policy
+                  Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-saffron-400 transition-colors">
+                  Terms &amp; Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/refund-policy" className="hover:text-saffron-400 transition-colors">
+                  Cancellation &amp; Refund
+                </Link>
+              </li>
+              <li>
+                <Link href="/shipping-policy" className="hover:text-saffron-400 transition-colors">
+                  Prasad Delivery Policy
                 </Link>
               </li>
               <li>
@@ -364,13 +386,29 @@ export default function Footer() {
             {copyrightText}
           </div>
           <div className="flex flex-wrap items-center gap-4 text-cream/60">
-            <a
-              href={`tel:${helplinePhoneRaw}`}
-              className="hover:text-saffron-400 transition-colors"
-            >
-              📞 {helplinePhone}
-            </a>
-            <span className="opacity-30">•</span>
+            {helplinePhone ? (
+              <>
+                <a
+                  href={`tel:${helplinePhoneRaw}`}
+                  className="hover:text-saffron-400 transition-colors"
+                >
+                  📞 {helplinePhone}
+                </a>
+                <span className="opacity-30">•</span>
+              </>
+            ) : (
+              <>
+                <a
+                  href={getWhatsAppUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-saffron-400 transition-colors inline-flex items-center gap-1"
+                >
+                  💬 WhatsApp Care
+                </a>
+                <span className="opacity-30">•</span>
+              </>
+            )}
             <a
               href={`mailto:${supportEmail}`}
               className="hover:text-saffron-400 transition-colors"
@@ -379,11 +417,15 @@ export default function Footer() {
             </a>
             <span className="opacity-30">•</span>
             <Link href="/privacy-policy" className="hover:text-saffron-400 transition-colors">
-              Privacy &amp; Policy
+              Privacy Policy
+            </Link>
+            <span className="opacity-30">•</span>
+            <Link href="/refund-policy" className="hover:text-saffron-400 transition-colors">
+              Refund Policy
             </Link>
             <span className="opacity-30">•</span>
             <Link href="/about" className="hover:text-saffron-400 transition-colors font-medium">
-              About Temple Puja
+              About Us
             </Link>
           </div>
         </div>

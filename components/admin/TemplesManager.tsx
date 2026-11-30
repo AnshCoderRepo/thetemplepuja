@@ -771,6 +771,9 @@ export default function TemplesManager({
                     placeholder="e.g. kashi-vishwanath"
                     className={inputCls}
                   />
+                  <p className="text-[10px] text-ink-soft mt-1 truncate">
+                    Canonical: <span className="font-mono text-saffron-700">/temples/{draft.slug || "slug"}</span>
+                  </p>
                 </div>
 
                 <div>
@@ -1288,6 +1291,76 @@ export default function TemplesManager({
                 <p className="text-[11px] text-ink-soft mt-1">
                   Selected pujas will show direct booking links on this temple&apos;s details page.
                 </p>
+              </div>
+            </div>
+
+            {/* Card 6: Search Engine Optimization (SEO & Meta Tags) */}
+            <div className="rounded-2xl border border-saffron-200/80 bg-cream/15 p-4 sm:p-5 space-y-4">
+              <span className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5 border-b border-saffron-100/80 pb-2">
+                <Globe className="h-4 w-4 text-saffron-600" />
+                <span>6. Search Engine Optimization (SEO & Meta Tags)</span>
+              </span>
+
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-ink">
+                      Custom SEO Title
+                    </label>
+                    <span className="text-[10px] text-ink-soft">
+                      {draft.seoTitle.length}/60 chars (Recommended: 50-60)
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={draft.seoTitle}
+                    onChange={(e) => setDraft({ ...draft, seoTitle: e.target.value })}
+                    placeholder={`e.g. ${draft.name || "Temple Name"} Online Puja & Darshan Timings | TemplePujaSewa`}
+                    className={inputCls}
+                  />
+                  <p className="text-[11px] text-ink-soft mt-1">
+                    Leave blank to auto-generate from temple name, city, and deity.
+                  </p>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-ink">
+                      Custom Meta Description
+                    </label>
+                    <span className="text-[10px] text-ink-soft">
+                      {draft.seoDescription.length}/160 chars (Recommended: 140-160)
+                    </span>
+                  </div>
+                  <textarea
+                    rows={2}
+                    value={draft.seoDescription}
+                    onChange={(e) => setDraft({ ...draft, seoDescription: e.target.value })}
+                    placeholder={`e.g. Book authentic Vedic rituals and pujas at ${draft.name || "this temple"} in ${draft.city || "sacred kshetra"} with verified priests, live sankalp and divine prasad.`}
+                    className={`${inputCls} resize-none`}
+                  />
+                  <p className="text-[11px] text-ink-soft mt-1">
+                    Leave blank to auto-generate from temple significance and description.
+                  </p>
+                </div>
+
+                {/* Google Search Snippet Preview */}
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-ink-soft">
+                    Search Result Snippet Preview
+                  </span>
+                  <div className="text-xs text-emerald-700 truncate font-mono">
+                    https://templepujasewa.com/temples/{draft.slug || "temple-slug"}
+                  </div>
+                  <div className="text-sm font-semibold text-blue-800 line-clamp-1 hover:underline cursor-pointer">
+                    {draft.seoTitle || `${draft.name || "Temple Name"} Puja, Timings & Booking | TemplePujaSewa`}
+                  </div>
+                  <p className="text-xs text-slate-600 line-clamp-2">
+                    {draft.seoDescription ||
+                      draft.description ||
+                      `Book online pujas at ${draft.name || "the temple"} with certified Vedic pandits. Complete sankalp with name and gotra.`}
+                  </p>
+                </div>
               </div>
             </div>
 

@@ -148,7 +148,7 @@ export default function TemplesListingClient({ initialTemples }: TemplesListingC
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredTemples.map((temple) => {
+            {filteredTemples.map((temple, idx) => {
               const displayName = getLocalizedTempleName(temple, locale);
               const displayDesc = getLocalizedTempleDescription(temple, locale);
 
@@ -163,6 +163,7 @@ export default function TemplesListingClient({ initialTemples }: TemplesListingC
                       <TempleImage
                         src={temple.image}
                         alt={displayName}
+                        priority={idx === 0}
                         className="h-full w-full"
                         imgClassName="group-hover:scale-105 transition-transform duration-500"
                       />

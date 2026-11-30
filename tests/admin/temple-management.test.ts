@@ -181,8 +181,8 @@ describe("Temple Management & Public Temple Information", () => {
     ).toBe("/festivals/ganesha-altar.jpg");
   });
 
-  it("includes /temples and active temple pages in the generated sitemap", () => {
-    const entries = sitemap();
+  it("includes /temples and active temple pages in the generated sitemap", async () => {
+    const entries = await sitemap();
     const urls = entries.map((e) => e.url);
 
     expect(urls.some((u) => u.endsWith("/temples"))).toBe(true);

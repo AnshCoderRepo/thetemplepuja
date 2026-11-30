@@ -5,6 +5,7 @@ import { BookingReceiptPage } from "@/features/receipts";
 export const metadata: Metadata = {
   title: "Booking Receipt | templepujasewa",
   description: "Official pooja booking confirmation and tax invoice receipt.",
+  robots: { index: false, follow: false },
 };
 
 

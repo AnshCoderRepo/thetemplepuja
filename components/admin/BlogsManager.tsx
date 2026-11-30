@@ -29,8 +29,15 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { fetchCatalog, saveCatalogSection } from "@/lib/api";
-import { BLOG_POSTS, isPostPublished, type BlogPost, type BlogStatus } from "@/lib/blog-data";
-import type { Pooja } from "@/lib/data";
+import {
+  BLOG_POSTS,
+  BLOG_STRATEGY_TEMPLATES,
+  isPostPublished,
+  type BlogPost,
+  type BlogStatus,
+  type BlogFaq,
+} from "@/lib/blog-data";
+import type { Pooja, Temple } from "@/lib/data";
 import ConfirmDialog from "./ConfirmDialog";
 
 const inputCls =
@@ -46,13 +53,17 @@ interface BlogDraft {
   publishedAt: string;
   readTime: string;
   imageUrl: string;
+  imageAlt: string;
   relatedPoojaSlug: string;
   relatedPoojaTitle: string;
+  relatedTempleSlug: string;
+  relatedTempleTitle: string;
   tags: string[];
   status: BlogStatus;
   seoTitle: string;
   seoDescription: string;
   canonicalUrl: string;
+  faqs: BlogFaq[];
   content: {
     introduction: string;
     sections: {
@@ -74,13 +85,17 @@ const emptyDraft: BlogDraft = {
   publishedAt: new Date().toISOString().split("T")[0],
   readTime: "5 min read",
   imageUrl: "https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&w=1200&q=80",
+  imageAlt: "",
   relatedPoojaSlug: "",
   relatedPoojaTitle: "",
+  relatedTempleSlug: "",
+  relatedTempleTitle: "",
   tags: ["Vedic Rituals", "Spiritual Insights"],
   status: "published",
   seoTitle: "",
   seoDescription: "",
   canonicalUrl: "",
+  faqs: [],
   content: {
     introduction: "",
     sections: [
@@ -114,6 +129,7 @@ export default function BlogsManager({
 }) {
   const [list, setList] = useState<BlogPost[]>([]);
   const [poojas, setPoojas] = useState<Pooja[]>([]);
+  const [temples, setTemples] = useState<Temple[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -148,6 +164,7 @@ export default function BlogsManager({
       const catalog = await fetchCatalog();
       setList(catalog.blogs ?? BLOG_POSTS);
       setPoojas(catalog.poojas ?? []);
+      setTemples(catalog.temples ?? []);
       setError("");
     } catch {
       setError("Failed to load blog posts. Check your connection.");
@@ -197,6 +214,42 @@ export default function BlogsManager({
     setIsModalOpen(true);
   };
 
+  // Load Content Strategy Blueprint Template
+  const handleApplyTemplate = (templateId: string) => {
+    const tmpl = BLOG_STRATEGY_TEMPLATES.find((t) => t.id === templateId);
+    if (!tmpl) return;
+    setDraft((prev) => ({
+      ...prev,
+      title: tmpl.title,
+      slug: tmpl.slug,
+      category: tmpl.category,
+      seoTitle: tmpl.seoTitle,
+      seoDescription: tmpl.seoDescription,
+      excerpt: tmpl.excerpt,
+      author: tmpl.suggestedAuthor,
+      authorRole: tmpl.suggestedAuthorRole,
+      readTime: tmpl.suggestedReadTime,
+      relatedPoojaSlug: tmpl.relatedPoojaSlug || "",
+      relatedPoojaTitle: tmpl.relatedPoojaTitle || "",
+      relatedTempleSlug: tmpl.relatedTempleSlug || "",
+      relatedTempleTitle: tmpl.relatedTempleTitle || "",
+      tags: [...tmpl.tags],
+      status: "draft", // Stays in draft for editorial review before publishing
+      faqs: [...tmpl.suggestedFaqs],
+      content: {
+        introduction: `Detailed spiritual guide on ${tmpl.title} according to authentic Vedic traditions and scriptural treatises.`,
+        sections: tmpl.suggestedSections.map((s) => ({
+          heading: s.heading,
+          body: s.body,
+          keyPoints: s.keyPoints ? [...s.keyPoints] : [],
+        })),
+        conclusion:
+          "Performing this sacred ritual with pure devotion, Vedic gotra sankalp, and shastra vidhi brings lasting peace, spiritual protection, and auspicious family blessings.",
+      },
+    }));
+    showNotification(`✨ Loaded Content Strategy Template: "${tmpl.title.substring(0, 35)}..."`);
+  };
+
   // Open modal for editing
   const handleEdit = (post: BlogPost) => {
     setDraft({
@@ -209,13 +262,17 @@ export default function BlogsManager({
       publishedAt: post.publishedAt,
       readTime: post.readTime,
       imageUrl: post.imageUrl,
+      imageAlt: post.imageAlt || "",
       relatedPoojaSlug: post.relatedPoojaSlug || "",
       relatedPoojaTitle: post.relatedPoojaTitle || "",
+      relatedTempleSlug: post.relatedTempleSlug || "",
+      relatedTempleTitle: post.relatedTempleTitle || "",
       tags: post.tags || [],
       status: post.status || "published",
       seoTitle: post.seoTitle || "",
       seoDescription: post.seoDescription || "",
       canonicalUrl: post.canonicalUrl || "",
+      faqs: post.faqs ? [...post.faqs] : [],
       content: {
         introduction: post.content?.introduction || "",
         sections: post.content?.sections && post.content.sections.length > 0
@@ -426,6 +483,15 @@ export default function BlogsManager({
     const finalStatus: BlogStatus = statusOverride || draft.status;
     const finalPost: BlogPost = {
       ...draft,
+      imageAlt: draft.imageAlt.trim() || undefined,
+      relatedPoojaSlug: draft.relatedPoojaSlug.trim() || undefined,
+      relatedPoojaTitle: draft.relatedPoojaTitle.trim() || undefined,
+      relatedTempleSlug: draft.relatedTempleSlug.trim() || undefined,
+      relatedTempleTitle: draft.relatedTempleTitle.trim() || undefined,
+      seoTitle: draft.seoTitle.trim() || undefined,
+      seoDescription: draft.seoDescription.trim() || undefined,
+      canonicalUrl: draft.canonicalUrl.trim() || undefined,
+      faqs: draft.faqs.filter((f) => f.question.trim() && f.answer.trim()),
       status: finalStatus,
       updatedAt: new Date().toISOString(),
       createdAt: originalSlug
@@ -883,6 +949,33 @@ export default function BlogsManager({
               </button>
             </div>
 
+            {/* Strategy Blueprint Loader */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-saffron-50/70 border border-saffron-200/80 rounded-2xl my-3">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-saffron-900">
+                <Sparkles className="h-4 w-4 text-saffron-600" />
+                <span>Editorial Strategy Blueprints:</span>
+              </div>
+              <select
+                onChange={(e) => {
+                  if (e.target.value) {
+                    handleApplyTemplate(e.target.value);
+                    e.target.value = "";
+                  }
+                }}
+                defaultValue=""
+                className="text-xs font-semibold rounded-xl border border-saffron-300 bg-white px-3 py-1.5 text-ink outline-none focus:ring-2 focus:ring-saffron-200 cursor-pointer"
+              >
+                <option value="" disabled>
+                  -- Load 1 of 12 Strategy Article Blueprints --
+                </option>
+                {BLOG_STRATEGY_TEMPLATES.map((tmpl) => (
+                  <option key={tmpl.id} value={tmpl.id}>
+                    {tmpl.id}. {tmpl.title.split(":")[0]} ({tmpl.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Modal Navigation Tabs */}
             <div className="flex border-b border-saffron-100 my-4 gap-2 text-xs font-bold">
               <button
@@ -1131,6 +1224,94 @@ export default function BlogsManager({
                       className={inputCls}
                     />
                   </div>
+
+                  {/* Frequently Asked Questions (FAQs) */}
+                  <div className="rounded-2xl border border-saffron-200/80 bg-cream/15 p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <label className="text-xs font-bold text-ink block">
+                          Frequently Asked Questions (FAQs)
+                        </label>
+                        <p className="text-[10px] text-ink-soft">
+                          Creates interactive accordion FAQs and automatically injects Google FAQPage Schema.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((p) => ({
+                            ...p,
+                            faqs: [...p.faqs, { question: "", answer: "" }],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-saffron-700 bg-white border border-saffron-200 px-2.5 py-1 rounded-lg hover:bg-saffron-50 cursor-pointer"
+                      >
+                        <Plus className="h-3 w-3" />
+                        <span>Add FAQ</span>
+                      </button>
+                    </div>
+
+                    {draft.faqs.length === 0 ? (
+                      <p className="text-[11px] text-ink-soft italic">
+                        No FAQs added yet. Click &quot;Add FAQ&quot; or load a strategy template to include structured Q&amp;As.
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {draft.faqs.map((faq, fIdx) => (
+                          <div
+                            key={fIdx}
+                            className="rounded-xl border border-saffron-200 bg-white p-3 space-y-2 relative"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-bold text-saffron-800 uppercase tracking-wider">
+                                FAQ #{fIdx + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) => ({
+                                    ...p,
+                                    faqs: p.faqs.filter((_, i) => i !== fIdx),
+                                  }))
+                                }
+                                className="text-red-500 hover:text-red-700 text-xs font-bold cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <input
+                              type="text"
+                              value={faq.question}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((p) => {
+                                  const next = [...p.faqs];
+                                  next[fIdx] = { ...next[fIdx], question: val };
+                                  return { ...p, faqs: next };
+                                });
+                              }}
+                              placeholder="Question (e.g. When is the most auspicious day for this puja?)"
+                              className={inputCls}
+                            />
+                            <textarea
+                              rows={2}
+                              value={faq.answer}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((p) => {
+                                  const next = [...p.faqs];
+                                  next[fIdx] = { ...next[fIdx], answer: val };
+                                  return { ...p, faqs: next };
+                                });
+                              }}
+                              placeholder="Authentic answer based on Vedic scriptures..."
+                              className={`${inputCls} resize-none`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -1246,6 +1427,19 @@ export default function BlogsManager({
                         </div>
                       </div>
                     </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-ink block mb-1">
+                        Featured Image Alt Text (Descriptive for Accessibility & Image SEO)
+                      </label>
+                      <input
+                        type="text"
+                        value={draft.imageAlt}
+                        onChange={(e) => setDraft((p) => ({ ...p, imageAlt: e.target.value }))}
+                        placeholder="e.g. Sacred Rudrabhishek abhishek over Shivalinga with Bilva patra"
+                        className={inputCls}
+                      />
+                    </div>
                   </div>
 
                   {/* Related Pooja Link */}
@@ -1270,6 +1464,33 @@ export default function BlogsManager({
                       {poojas.map((p) => (
                         <option key={p.slug} value={p.slug}>
                           {p.title} ({p.slug})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Related Temple Link */}
+                  <div>
+                    <label className="text-[11px] font-bold text-ink block mb-1">
+                      Link Associated Sacred Temple from Catalog (Optional Cross-link)
+                    </label>
+                    <select
+                      value={draft.relatedTempleSlug}
+                      onChange={(e) => {
+                        const slug = e.target.value;
+                        const match = temples.find((t) => t.slug === slug);
+                        setDraft((p) => ({
+                          ...p,
+                          relatedTempleSlug: slug,
+                          relatedTempleTitle: match?.name || "",
+                        }));
+                      }}
+                      className={inputCls}
+                    >
+                      <option value="">-- None --</option>
+                      {temples.map((t) => (
+                        <option key={t.slug} value={t.slug}>
+                          {t.name} ({t.city}, {t.state})
                         </option>
                       ))}
                     </select>
@@ -1397,9 +1618,30 @@ export default function BlogsManager({
                       type="text"
                       value={draft.canonicalUrl}
                       onChange={(e) => setDraft((p) => ({ ...p, canonicalUrl: e.target.value }))}
-                      placeholder="https://thetemplepuja.com/blog/..."
+                      placeholder="https://templepujasewa.com/blog/..."
                       className={inputCls}
                     />
+                    <p className="text-[10px] text-ink-soft mt-1">
+                      Default canonical: <span className="font-mono text-saffron-700">https://templepujasewa.com/blog/{draft.slug || "slug"}</span>
+                    </p>
+                  </div>
+
+                  {/* Google Search Snippet Preview */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-ink-soft">
+                      Google Search Result Snippet Preview
+                    </span>
+                    <div className="text-xs text-emerald-700 truncate font-mono">
+                      https://templepujasewa.com/blog/{draft.slug || "article-slug"}
+                    </div>
+                    <div className="text-sm font-semibold text-blue-800 line-clamp-1 hover:underline cursor-pointer">
+                      {draft.seoTitle || `${draft.title || "Article Title"} | TemplePujaSewa`}
+                    </div>
+                    <p className="text-xs text-slate-600 line-clamp-2">
+                      {draft.seoDescription ||
+                        draft.excerpt ||
+                        "Explore authentic Vedic rituals, puja vidhi, mantras, and spiritual guidance."}
+                    </p>
                   </div>
                 </div>
               )}

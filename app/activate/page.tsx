@@ -6,6 +6,7 @@ import { DevoteeActivateForm } from "@/features/auth";
 export const metadata: Metadata = {
   title: "Activate Account | templepujasewa",
   description: "Verify your mobile number via SMS OTP to activate your devotee account and set your password.",
+  robots: { index: false, follow: false },
 };
 
 

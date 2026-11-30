@@ -60,9 +60,7 @@ export const SITE_CONFIG = {
     // Support & Admin Email
     email: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "infotemplepujasewa@gmail.com",
     // Official WhatsApp Channel link (e.g. for daily panchang, pooja muhurat & darshan updates)
-    whatsappChannelUrl:
-      process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL ||
-      "https://whatsapp.com/channel/0029Vaexample",
+    whatsappChannelUrl: process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL || "",
   },
 
   // Official Social Media Handles & URLs

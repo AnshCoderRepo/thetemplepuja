@@ -5,6 +5,7 @@ import { DevoteeProfileView } from "@/features/devotees";
 export const metadata: Metadata = {
   title: "My Profile | templepujasewa",
   description: "View your personal details, booking history, live puja video recordings, and receipts.",
+  robots: { index: false, follow: false },
 };
 
 

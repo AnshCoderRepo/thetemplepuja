@@ -5,6 +5,7 @@ import { ForgotPasswordSteps } from "@/features/auth";
 export const metadata: Metadata = {
   title: "Reset Password | templepujasewa",
   description: "Reset your devotee account password via SMS OTP.",
+  robots: { index: false, follow: false },
 };
 
 

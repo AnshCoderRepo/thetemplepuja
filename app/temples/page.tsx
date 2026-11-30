@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/components/common";
 import { getResolvedCatalog } from "@/lib/server-store";
 import { isTempleActive } from "@/lib/data";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL, breadcrumbListLd } from "@/lib/seo";
 import TemplesListingClient from "./TemplesListingClient";
 
 export const dynamic = "force-dynamic";
@@ -26,5 +27,28 @@ export const metadata: Metadata = {
 export default async function TemplesPage() {
   const catalog = await getResolvedCatalog();
   const activeTemples = catalog.temples.filter(isTempleActive);
-  return <TemplesListingClient initialTemples={activeTemples} />;
+
+  const breadcrumbs = [
+    { name: "Home", url: "/" },
+    { name: "Sacred Temples", url: "/temples" },
+  ];
+
+  const templeItemListLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Sacred Consecrated Temples in India",
+    itemListElement: activeTemples.map((t, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      name: t.name,
+      url: `${SITE_URL}/temples/${t.slug}`,
+    })),
+  };
+
+  return (
+    <>
+      <JsonLd data={[breadcrumbListLd(breadcrumbs), templeItemListLd]} />
+      <TemplesListingClient initialTemples={activeTemples} />
+    </>
+  );
 }

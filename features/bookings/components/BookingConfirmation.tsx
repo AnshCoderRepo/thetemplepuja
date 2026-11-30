@@ -19,6 +19,7 @@ import { getWhatsAppUrl } from "@/lib/config";
 import { formatINR } from "@/lib/format";
 import { useI18n } from "@/components/providers";
 import { trackPurchase } from "@/lib/meta-pixel";
+import { trackPaymentSuccess } from "@/lib/gtag";
 import type { ConfirmedBooking } from "../types/booking.types";
 
 interface BookingConfirmationProps {
@@ -61,6 +62,13 @@ export default function BookingConfirmation({
         },
         eventId
       );
+      trackPaymentSuccess({
+        bookingId: confirmed.id,
+        slug: (confirmed.poojaTitle || "custom-seva").toLowerCase().replace(/\s+/g, "-"),
+        title: confirmed.poojaTitle || "Sacred Pooja Seva",
+        amount: confirmed.total,
+        paymentMethod: "upi_qr",
+      });
     }
   }, [confirmed?.id, confirmed?.total, confirmed?.poojaTitle, confirmed?.addons]);
 

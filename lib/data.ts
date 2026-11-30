@@ -1532,6 +1532,18 @@ export interface Pooja {
   showInHeroCard?: boolean;
   /** Show in Puja Catalog (defaults to true for legacy records) */
   showInCatalog?: boolean;
+
+  // ── SEO & Deep Content Customization (Admin Editable) ──
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string[];
+  significance?: string;
+  hindiSignificance?: string;
+  vidhi?: string;
+  hindiVidhi?: string;
+  samagri?: string[];
+  hindiSamagri?: string[];
+  faqs?: { question: string; answer: string }[];
 }
 
 /** Get localized title for a pooja based on active locale */
@@ -2289,7 +2301,7 @@ export const poojas: Pooja[] = [
     category: "Festival Special",
     type: "temple",
     online: true,
-    imageUrl: "/sample-puja.jpg",
+    imageUrl: "/festivals/durga-puja.jpg",
     deities: ["Maa Durga"],
     description:
       "Complete recitation of the 700 verses of Devi Mahatmya over seven days — the ultimate shield against negativity and fear.",
@@ -2606,6 +2618,9 @@ export interface Temple {
   poojaSlugs?: string[];
   seoTitle?: string;
   seoDescription?: string;
+  seoImage?: string;
+  festivals?: string[];
+  faqs?: { question: string; answer: string }[];
 }
 
 export function isTempleActive(t: Temple): boolean {
@@ -2768,12 +2783,34 @@ export function getLocalizedTempleVisitorGuidance(t?: Temple | null, locale?: st
   return t.visitorGuidance || "";
 }
 
-/** Get all poojas associated with a temple */
+/** Get all valid, active, published poojas associated with a temple (strictly excluding home pujas) */
 export function getRelatedPoojasForTemple(temple: Temple, allPoojas: Pooja[]): Pooja[] {
-  const slugs = new Set(temple.poojaSlugs || []);
-  return allPoojas.filter(
-    (p) => slugs.has(p.slug) || (p.templeSlugs && p.templeSlugs.includes(temple.slug))
-  );
+  const tid = temple._id ? String(temple._id) : (temple.id || temple.slug);
+  const explicitSlugs = new Set((temple.poojaSlugs || []).map((s) => s.toLowerCase().trim()));
+
+  return allPoojas.filter((p) => {
+    // Only published and active pujas
+    if (!isPoojaActive(p)) return false;
+    // Home Pujas are performed at home and must NEVER be attached to a temple
+    if (p.type === "home") return false;
+
+    const normSlug = p.slug.toLowerCase().trim();
+    if (explicitSlugs.has(normSlug)) return true;
+
+    // Check explicit templeSlug or templeId on pooja
+    if (p.templeSlug && p.templeSlug.toLowerCase().trim() === temple.slug.toLowerCase().trim()) return true;
+    if (p.templeId && (String(p.templeId).trim() === tid || String(p.templeId).trim() === temple.slug)) return true;
+    if (Array.isArray(p.templeSlugs) && p.templeSlugs.some((ts) => ts.toLowerCase().trim() === temple.slug.toLowerCase().trim())) return true;
+
+    // Deity association fallback (e.g. Shiva temple matches Lord Shiva pujas)
+    const templeDeity = (temple.deity || "").toLowerCase();
+    const pujaDeities = (p.deities || []).map((d) => d.toLowerCase());
+    if (pujaDeities.some((d) => templeDeity.includes(d) || d.includes(templeDeity))) {
+      return true;
+    }
+
+    return false;
+  });
 }
 
 export const defaultTemples: Temple[] = [

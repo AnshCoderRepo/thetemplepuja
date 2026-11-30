@@ -164,6 +164,11 @@ interface PoojaDraft {
   displayOrder: string;
   ctaText: string;
   ctaLink: string;
+  seoTitle: string;
+  seoDescription: string;
+  significance: string;
+  samagri: string;
+  faqs: { question: string; answer: string }[];
 }
 
 const emptyDraft: PoojaDraft = {
@@ -216,6 +221,11 @@ const emptyDraft: PoojaDraft = {
   displayOrder: "",
   ctaText: "",
   ctaLink: "",
+  seoTitle: "",
+  seoDescription: "",
+  significance: "",
+  samagri: "",
+  faqs: [],
 };
 
 function slugify(text: string): string {
@@ -1115,6 +1125,11 @@ export default function PoojasManager({
       displayOrder: p.displayOrder !== undefined ? String(p.displayOrder) : "",
       ctaText: p.ctaText ?? "",
       ctaLink: p.ctaLink ?? "",
+      seoTitle: p.seoTitle ?? "",
+      seoDescription: p.seoDescription ?? "",
+      significance: p.significance ?? "",
+      samagri: p.samagri ? p.samagri.join("\n") : "",
+      faqs: p.faqs ? [...p.faqs] : [],
     });
     setCurrentStep(1);
     setError("");
@@ -1186,6 +1201,11 @@ export default function PoojasManager({
       displayOrder: duplicated.displayOrder !== undefined ? String(duplicated.displayOrder) : "",
       ctaText: duplicated.ctaText ?? "",
       ctaLink: duplicated.ctaLink ?? "",
+      seoTitle: duplicated.seoTitle ?? "",
+      seoDescription: duplicated.seoDescription ?? "",
+      significance: duplicated.significance ?? "",
+      samagri: duplicated.samagri ? duplicated.samagri.join("\n") : "",
+      faqs: duplicated.faqs ? [...duplicated.faqs] : [],
     });
 
     setCurrentStep(1);
@@ -1428,6 +1448,19 @@ export default function PoojasManager({
       displayOrder: draft.displayOrder.trim() && !Number.isNaN(Number(draft.displayOrder)) ? Number(draft.displayOrder) : undefined,
       ctaText: draft.ctaText.trim() || undefined,
       ctaLink: draft.ctaLink.trim() || undefined,
+      seoTitle: draft.seoTitle.trim() || undefined,
+      seoDescription: draft.seoDescription.trim() || undefined,
+      significance: draft.significance.trim() || undefined,
+      samagri: draft.samagri.trim()
+        ? draft.samagri
+            .split("\n")
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined,
+      faqs:
+        draft.faqs.filter((f) => f.question.trim() && f.answer.trim()).length > 0
+          ? draft.faqs.filter((f) => f.question.trim() && f.answer.trim())
+          : undefined,
       createdAt: isDuplicating ? new Date().toISOString() : undefined,
       isNew: isDuplicating ? true : undefined,
     };
@@ -1758,7 +1791,7 @@ export default function PoojasManager({
                               Puja URL Slug *
                             </label>
                             <p className="text-[11px] text-ink-soft">
-                              Public booking link: <span className="font-mono text-saffron-800 font-semibold">/book/{draft.slug || "your-slug"}</span>
+                              Public booking link: <span className="font-mono text-saffron-800 font-semibold">/puja/{draft.slug || "your-slug"}</span>
                             </p>
                           </div>
 
@@ -3084,6 +3117,73 @@ export default function PoojasManager({
                         </div>
                       </div>
                     )}
+
+                    {/* SEO & Deep Spiritual Content (Custom Meta, Significance, Samagri) */}
+                    <div className="pt-4 border-t border-saffron-100 space-y-4">
+                      <div>
+                        <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                          <Sparkles className="h-4 w-4 text-saffron-600" />
+                          SEO & Spiritual Content (Optional Deep Customization)
+                        </h4>
+                        <p className="text-[11px] text-ink-soft">
+                          Customize unique SEO meta tags, puranic significance, and sacred samagri. Leave blank to automatically use authentic Vedic repository defaults.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-bold text-ink mb-1">
+                            Custom SEO Title (Meta Title)
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.seoTitle}
+                            onChange={(e) => setDraft({ ...draft, seoTitle: e.target.value })}
+                            placeholder="e.g. Rudrabhishek Online Booking | Verified Pandit Ji – TemplePujaSewa"
+                            className="w-full rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs text-ink focus:border-saffron-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-ink mb-1">
+                            Custom SEO Description (Meta Description)
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.seoDescription}
+                            onChange={(e) => setDraft({ ...draft, seoDescription: e.target.value })}
+                            placeholder="Concise 155-character summary for Google search snippets"
+                            className="w-full rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs text-ink focus:border-saffron-500 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-ink mb-1">
+                          Scriptural & Puranic Significance
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={draft.significance}
+                          onChange={(e) => setDraft({ ...draft, significance: e.target.value })}
+                          placeholder="Spiritual origins, puranic lore, or scriptural references (e.g. Skanda Purana, Shiva Purana)..."
+                          className="w-full rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs text-ink focus:border-saffron-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-ink mb-1">
+                          Sacred Samagri & Offerings (One per line)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={draft.samagri}
+                          onChange={(e) => setDraft({ ...draft, samagri: e.target.value })}
+                          placeholder="Pure Gangajal&#10;Panchamrit (Milk, Curd, Ghee, Honey, Sugar)&#10;Bilva Patra & Dhatura&#10;A2 Desi Cow Ghee"
+                          className="w-full rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs text-ink focus:border-saffron-500 focus:outline-none font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
 

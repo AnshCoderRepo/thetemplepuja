@@ -4,28 +4,28 @@ import { useI18n } from "@/components/providers";
 
 const CONTENT = {
   hi: {
-    eyebrow: "पावन पूजा सूची",
-    title: "अपने व परिवार के लिए पावन पूजा चुनें",
+    eyebrow: "लोकप्रिय ऑनलाइन पूजाएं",
+    title: "ऑनलाइन पूजा बुक करें – प्रामाणिक वैदिक अनुष्ठान",
     subtitle:
-      "प्रमाणित वैदिक पंडितों द्वारा शुभ मुहूर्तों में संपन्न होने वाले प्रामाणिक अनुष्ठान। कुछ ही मिनटों में ऑनलाइन बुक करें।",
+      "रुद्राभिषेक, सत्यनारायण कथा, महामृत्युंजय जाप और गृह प्रवेश पूजा प्रमाणित वैदिक पंडितों द्वारा शुभ मुहूर्तों में संपन्न करवाएं।",
   },
   te: {
-    eyebrow: "పవిత్ర పూజా విభాగం",
-    title: "మీ పవిత్ర పూజను ఎంచుకోండి",
+    eyebrow: "ప్రజాదరణ పొందిన ఆన్‌లైన్ పూజలు",
+    title: "ఆన్‌లైన్ పూజా బుకింగ్ – వేద ఆశీస్సులు",
     subtitle:
-      "ప్రామాణిక వేద పద్ధతిలో అర్హులైన పండితుల చేత శుభ తిథులలో పూజలు జరిపించండి. కొద్ది నిమిషాల్లో బుక్ చేసుకోండి.",
+      "రుద్రాభిషేకం, సత్యనారాయణ వ్రతం మరియు మహా మృత్యుంజయ జపం అర్హులైన పండితుల చేత శుభ తిథులలో జరిపించండి.",
   },
   ta: {
-    eyebrow: "புனித பூஜை அட்டவணை",
-    title: "உங்கள் புனித பூஜையைத் தேர்வு செய்க",
+    eyebrow: "பிரபலமான ஆன்லைன் பூஜைகள்",
+    title: "ஆன்லைன் பூஜை முன்பதிவு – தெய்வீக அருள்",
     subtitle:
-      "சான்றளிக்கப்பட்ட பண்டிதர்களால் சுப முகூர்த்தங்களில் நடத்தப்படும் வேத முறை பூஜைகள். நிமிடங்களில் ஆன்லைனில் பதிவு செய்க.",
+      "ருத்ராபிஷேகம், சத்யநாராயண பூஜை மற்றும் மகா மிருத்யுஞ்சய ஜபம் சுப முகூர்த்தங்களில் சான்றளிக்கப்பட்ட பண்டிதர்களால் நடத்தப்படும்.",
   },
   en: {
-    eyebrow: "Sacred Pooja Catalog",
-    title: "Choose Your Sacred Pooja",
+    eyebrow: "Popular Online Pujas",
+    title: "Book Puja Online – Verified Pandit Ji Services",
     subtitle:
-      "Browse authentic Vedic poojas performed on auspicious dates by certified pandits. Book online in minutes.",
+      "Browse popular online pujas including Rudrabhishek, Satyanarayan Katha, Mahamrityunjay Jaap, and sacred temple rituals with live Gotra Sankalp.",
   },
 };
 

@@ -1,44 +1,61 @@
-import type { Pooja } from "./data";
+import type { Pooja, Temple } from "./data";
+import type { BlogPost } from "./blog-data";
 import { SITE_CONFIG, getWhatsAppUrl } from "./config";
 
 /** Public origin. Set SITE_URL in production; falls back to the known domain
  * so sitemap.xml / robots.txt / canonical URLs are correct out of the box. */
 export const SITE_URL = SITE_CONFIG.siteUrl;
 
-const ORG = {
-  "@type": "Organization",
-  name: SITE_CONFIG.brandName,
-  url: SITE_URL,
-  logo: `${SITE_URL}/logo.jpeg`,
-  description:
-    "India's trusted digital spiritual platform for booking certified pandits online — Satyanarayan Katha, Rudrabhishek, Griha Pravesh, Shani Dev Pooja and more, with HD video recordings of every ritual.",
-  contactPoint: {
+const SITE_DESCRIPTION =
+  "India's trusted digital spiritual platform for booking certified pandits online — Satyanarayan Katha, Rudrabhishek, Griha Pravesh, Shani Dev Pooja and more, with HD video recordings of every ritual.";
+
+export function organizationLd() {
+  const contactPoint: Record<string, unknown> = {
     "@type": "ContactPoint",
-    telephone: `+${SITE_CONFIG.contact.countryCode}-${SITE_CONFIG.contact.phoneRaw}`,
     email: SITE_CONFIG.contact.email,
     contactType: "customer service",
     availableLanguage: ["Hindi", "English", "Telugu", "Tamil"],
-  },
-  sameAs: [
+  };
+
+  if (SITE_CONFIG.contact.phoneRaw && !SITE_CONFIG.contact.phoneRaw.includes("9621014155")) {
+    contactPoint.telephone = `+${SITE_CONFIG.contact.countryCode}-${SITE_CONFIG.contact.phoneRaw}`;
+  }
+
+  const sameAs = [
     SITE_CONFIG.social.instagram,
     SITE_CONFIG.social.facebook,
     SITE_CONFIG.social.youtube,
     getWhatsAppUrl(),
-  ],
-} as const;
+  ].filter((url): url is string => Boolean(url && !url.includes("example")));
 
-export function organizationLd() {
-  return { "@context": "https://schema.org", ...ORG };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE_CONFIG.brandName,
+    url: SITE_URL,
+    logo: `${SITE_URL}/logo.jpeg`,
+    description: SITE_DESCRIPTION,
+    contactPoint,
+    sameAs,
+  };
 }
 
 export function websiteLd() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "templepujasewa",
+    name: SITE_CONFIG.brandName,
     url: SITE_URL,
-    description: ORG.description,
-    inLanguage: "hi",
+    description: SITE_DESCRIPTION,
+    inLanguage: ["hi", "en"],
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/book?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 }
 
@@ -66,24 +83,33 @@ export function itemListLd(poojas: Pooja[]) {
       "@type": "ListItem",
       position: i + 1,
       name: p.title,
-      url: `${SITE_URL}/book/${p.slug}`,
+      url: `${SITE_URL}/puja/${p.slug}`,
     })),
   };
 }
 
 /** Service schema for a single pooja detail page — the core ranking entity. */
-export function serviceLd(pooja: Pooja) {
+export function serviceLd(pooja: Pooja, canonicalUrl?: string) {
+  const url = canonicalUrl || `${SITE_URL}/puja/${pooja.slug}`;
+  const image = pooja.imageUrl
+    ? pooja.imageUrl.startsWith("http")
+      ? pooja.imageUrl
+      : `${SITE_URL}${pooja.imageUrl}`
+    : `${SITE_URL}/hero-ganesha-marble.jpg`;
+
   return {
     "@context": "https://schema.org",
     "@type": "Service",
-    name: `${pooja.title} Pooja Booking Online`,
-    description: pooja.description,
-    url: `${SITE_URL}/book/${pooja.slug}`,
-    serviceType: "Pooja / Puja",
-    category: "Religious Services",
+    "@id": `${url}#service`,
+    name: pooja.seoTitle || `${pooja.title} Online Booking`,
+    description: pooja.seoDescription || pooja.description,
+    url,
+    image,
+    serviceType: "Vedic Ritual Services / Online Puja Booking",
+    category: pooja.category || "Religious Services",
     provider: {
       "@type": "Organization",
-      name: "templepujasewa",
+      name: SITE_CONFIG.brandName,
       url: SITE_URL,
       logo: `${SITE_URL}/logo.jpeg`,
     },
@@ -93,8 +119,108 @@ export function serviceLd(pooja: Pooja) {
       price: String(pooja.price),
       priceCurrency: "INR",
       availability: "https://schema.org/InStock",
-      url: `${SITE_URL}/book/${pooja.slug}`,
-      description: `${pooja.title} performed by certified pandits, with sankalp and HD video recording included.`,
+      url,
+      description: `${pooja.title} performed by verified pandits, with live gotra sankalp and consecrated prasad delivery.`,
+      seller: {
+        "@type": "Organization",
+        name: SITE_CONFIG.brandName,
+      },
     },
   };
 }
+
+/** FAQPage schema for individual puja page frequently-asked questions. */
+export function pujaFaqLd(faqs: { question: string; answer: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: f.answer,
+      },
+    })),
+  };
+}
+
+/** HinduTemple schema for temple detail pages */
+export function templeLd(temple: Temple) {
+  const addressObj: Record<string, string> = {
+    "@type": "PostalAddress",
+    addressLocality: temple.city,
+    addressRegion: temple.state,
+    addressCountry: temple.country || "India",
+  };
+  if (temple.pincode) addressObj.postalCode = temple.pincode;
+  if (temple.address) addressObj.streetAddress = temple.address;
+
+  const schema: Record<string, unknown> = {
+    "@context": "https://schema.org",
+    "@type": "HinduTemple",
+    name: temple.name,
+    description: temple.description,
+    url: `${SITE_URL}/temples/${temple.slug}`,
+    image: temple.image || `${SITE_URL}/logo.jpeg`,
+    address: addressObj,
+    isAccessibleForFree: true,
+  };
+
+  if (temple.hindiName) schema.alternateName = temple.hindiName;
+  if (temple.timings) schema.openingHours = temple.timings;
+  if (temple.contactPhone) schema.telephone = temple.contactPhone;
+  if (temple.mapUrl) schema.hasMap = temple.mapUrl;
+
+  return schema;
+}
+
+/** BreadcrumbList schema for navigation breadcrumbs */
+export function breadcrumbListLd(items: { name: string; url: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: item.url.startsWith("http")
+        ? item.url
+        : `${SITE_URL}${item.url.startsWith("/") ? "" : "/"}${item.url}`,
+    })),
+  };
+}
+
+/** BlogPosting schema for individual article pages */
+export function blogPostingLd(post: BlogPost, canonicalUrl?: string) {
+  const url = canonicalUrl || post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: post.title,
+    description: post.seoDescription || post.excerpt,
+    image: post.imageUrl,
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt || post.publishedAt,
+    author: {
+      "@type": "Person",
+      name: post.author,
+      jobTitle: post.authorRole,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_CONFIG.brandName,
+      url: SITE_URL,
+      logo: {
+        "@type": "ImageObject",
+        url: `${SITE_URL}/logo.jpeg`,
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": url,
+    },
+    keywords: post.tags.join(", "),
+  };
+}
+

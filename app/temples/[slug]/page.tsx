@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/common";
 import { getResolvedCatalog } from "@/lib/server-store";
 import { isTempleActive, type Temple } from "@/lib/data";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL, templeLd, breadcrumbListLd, pujaFaqLd } from "@/lib/seo";
+import { getTempleFaqs } from "@/lib/temple-content";
 import TempleDetailClient from "./TempleDetailClient";
 
 interface Params {
@@ -37,6 +39,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       ? `${temple.description.slice(0, 157)}...`
       : temple.description);
   const canonicalUrl = `${SITE_URL}/temples/${temple.slug}`;
+  const bannerImage = temple.image || `${SITE_URL}/logo.jpeg`;
 
   return {
     title,
@@ -49,7 +52,17 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       description,
       url: canonicalUrl,
       type: "website",
-      images: temple.image ? [{ url: temple.image, alt: temple.name }] : [{ url: "/logo.jpeg", alt: temple.name }],
+      images: [{ url: bannerImage, alt: temple.name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [bannerImage],
+    },
+    robots: {
+      index: true,
+      follow: true,
     },
   };
 }
@@ -63,10 +76,28 @@ export default async function TemplePage({ params }: Params) {
   }
 
   const catalog = await getResolvedCatalog();
+  const breadcrumbs = [
+    { name: "Home", url: "/" },
+    { name: "Sacred Temples", url: "/temples" },
+    { name: temple.name, url: `/temples/${temple.slug}` },
+  ];
+
+  const faqs = getTempleFaqs(temple);
+  const structuredData = [
+    templeLd(temple),
+    breadcrumbListLd(breadcrumbs),
+    ...(faqs.length > 0 ? [pujaFaqLd(faqs)] : []),
+  ];
+
   return (
-    <TempleDetailClient
-      initialTemple={temple}
-      initialPoojas={catalog.poojas}
-    />
+    <>
+      <JsonLd data={structuredData} />
+      <TempleDetailClient
+        initialTemple={temple}
+        initialPoojas={catalog.poojas}
+        initialTemples={catalog.temples}
+        initialBlogs={catalog.blogs}
+      />
+    </>
   );
 }

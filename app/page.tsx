@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import { Footer } from "@/components/layout";
 import { JsonLd, ContinueBookingSection } from "@/components/common";
-import { Hero, WhyChooseUs } from "@/features/home";
+import { Hero, WhyChooseUs, HowOnlinePujaWorks } from "@/features/home";
 import { PoojaCatalog } from "@/features/catalog";
 import HomeCatalogHeader from "@/components/home/HomeCatalogHeader";
 
@@ -22,27 +22,34 @@ import { faqs } from "@/lib/data";
 import { faqPageLd, organizationLd, websiteLd, SITE_URL } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "TemplePujaSewa | Online Puja Booking & Panditji Services",
+  title: "Online Puja Booking | Verified Pandit Ji & Temple Puja – TemplePujaSewa",
   description:
-    "Ghar baithe online puja book karein. Hamari website TemplePujaSewa par aapko milenge verified panditji, puja samagri aur har tyohar ki sahi vidhi. Aaj hi book karein!",
+    "Online puja book karein verified panditji se. Rudrabhishek, Satyanarayan Katha, Mahamrityunjay Jaap aur temple puja booking. Ghar baithe authentic Vedic rituals aur live gotra sankalp.",
   alternates: {
     canonical: SITE_URL,
   },
   openGraph: {
-    title: "TemplePujaSewa | Online Puja Booking & Panditji Services",
+    title: "Online Puja Booking | Verified Pandit Ji & Temple Puja – TemplePujaSewa",
     description:
-      "Ghar baithe online puja book karein. Hamari website TemplePujaSewa par aapko milenge verified panditji, puja samagri aur har tyohar ki sahi vidhi. Aaj hi book karein!",
+      "Online puja book karein verified panditji se. Rudrabhishek, Satyanarayan Katha, Mahamrityunjay Jaap aur temple puja booking. Ghar baithe authentic Vedic rituals aur live gotra sankalp.",
     url: SITE_URL,
     type: "website",
     siteName: "TemplePujaSewa",
-    images: [{ url: "/logo.jpeg", alt: "TemplePujaSewa" }],
+    images: [
+      {
+        url: `${SITE_URL}/hero-ganesha-marble.jpg`,
+        width: 1200,
+        height: 630,
+        alt: "Online Puja Booking | Verified Pandit Ji & Temple Puja – TemplePujaSewa",
+      },
+    ],
   },
   twitter: {
-    card: "summary",
-    title: "TemplePujaSewa | Online Puja Booking & Panditji Services",
+    card: "summary_large_image",
+    title: "Online Puja Booking | Verified Pandit Ji & Temple Puja – TemplePujaSewa",
     description:
-      "Ghar baithe online puja book karein. Hamari website TemplePujaSewa par aapko milenge verified panditji, puja samagri aur har tyohar ki sahi vidhi. Aaj hi book karein!",
-    images: ["/logo.jpeg"],
+      "Online puja book karein verified panditji se. Rudrabhishek, Satyanarayan Katha, Mahamrityunjay Jaap aur temple puja booking.",
+    images: [`${SITE_URL}/hero-ganesha-marble.jpg`],
   },
 };
 
@@ -64,6 +71,7 @@ export default function Home() {
           <PoojaCatalog limit={8} showViewAll={true} viewAllHref="/book" />
         </section>
 
+        <HowOnlinePujaWorks />
         <WhyChooseUs />
         <OurGallerySection />
         <Testimonials />

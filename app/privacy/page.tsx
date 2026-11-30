@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 
 export default function PrivacyRedirect() {
-  redirect("/privacy-policy");
+  redirect("/privacy-policy", RedirectType.replace);
 }

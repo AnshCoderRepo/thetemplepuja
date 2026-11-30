@@ -57,7 +57,7 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
     if (p.ctaLink && p.ctaLink.trim()) {
       router.push(p.ctaLink.trim());
     } else {
-      router.push(`/book/${p.slug}`);
+      router.push(`/puja/${p.slug}`);
     }
   };
 

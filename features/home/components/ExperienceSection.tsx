@@ -21,7 +21,7 @@ export default function ExperienceSection() {
             pooja and receive the HD video recording right after the ritual.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/book/form" className="btn-primary">
+            <Link href="/book" className="btn-primary">
               🪔 Book Your Pooja
             </Link>
             <Link href="#poojas" className="btn-outline">

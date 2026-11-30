@@ -20,7 +20,17 @@ import type { NextRequest } from "next/server";
 const ADMIN_API_WHITELIST = ["/api/admin/login", "/api/admin/config"];
 
 export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
+
+  // ── Canonical host redirect (www -> non-www) ────────────────────────
+  const host = request.headers.get("host") || "";
+  if (host.startsWith("www.templepujasewa.com")) {
+    const url = request.nextUrl.clone();
+    url.host = "templepujasewa.com";
+    url.protocol = "https:";
+    return NextResponse.redirect(url, { status: 301 });
+  }
+
   const response = NextResponse.next();
 
   // ── Security headers ────────────────────────────────────────────────

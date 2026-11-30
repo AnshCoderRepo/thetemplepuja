@@ -8,23 +8,25 @@ import {
   ArrowLeft,
   ArrowRight,
   Sparkles,
-  Share2,
   CheckCircle2,
-  ShieldCheck,
   ChevronRight,
-  Phone,
   Eye,
+  HelpCircle,
+  Table as TableIcon,
+  Building2,
+  Flame,
 } from "lucide-react";
 import { Footer } from "@/components/layout";
+import { JsonLd } from "@/components/common";
 import {
   activeBlogPosts,
-  getBlogPost,
   getAllBlogSlugs,
   isPostPublished,
+  resolveBlogPostBySlug,
+  type BlogPost,
 } from "@/lib/blog-data";
 import { getResolvedCatalog } from "@/lib/server-store";
-import { SITE_CONFIG } from "@/lib/config";
-import { SITE_URL } from "@/lib/seo";
+import { SITE_URL, breadcrumbListLd, blogPostingLd, pujaFaqLd } from "@/lib/seo";
 import { BlogViewTracker } from "@/components/analytics";
 
 export async function generateStaticParams() {
@@ -39,14 +41,21 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const catalog = await getResolvedCatalog();
-  const post = getBlogPost(slug, catalog.blogs);
+  const post = resolveBlogPostBySlug(slug, catalog.blogs, true);
+
   if (!post) {
-    return { title: "Article Not Found | templepujasewa" };
+    return {
+      title: "Article Not Found | TemplePujaSewa",
+      description: "The requested spiritual guide could not be found or has been moved.",
+      robots: { index: false, follow: false },
+    };
   }
 
+  const isPublished = isPostPublished(post);
   const articleUrl = post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
-  const metaTitle = post.seoTitle || `${post.title} | templepujasewa Blog`;
+  const metaTitle = post.seoTitle || `${post.title} | TemplePujaSewa Spiritual Blog`;
   const metaDesc = post.seoDescription || post.excerpt;
+  const bannerImage = post.imageUrl || `${SITE_URL}/hero-ganesha-marble.jpg`;
 
   return {
     title: metaTitle,
@@ -58,18 +67,19 @@ export async function generateMetadata({
       title: post.title,
       description: metaDesc,
       url: articleUrl,
-      siteName: "templepujasewa",
+      siteName: "TemplePujaSewa",
       locale: "en_IN",
       type: "article",
       publishedTime: post.publishedAt,
+      modifiedTime: post.updatedAt || post.publishedAt,
       authors: [post.author],
       tags: post.tags,
       images: [
         {
-          url: post.imageUrl,
+          url: bannerImage,
           width: 1200,
           height: 630,
-          alt: post.title,
+          alt: post.imageAlt || post.title,
         },
       ],
     },
@@ -77,7 +87,11 @@ export async function generateMetadata({
       card: "summary_large_image",
       title: post.title,
       description: metaDesc,
-      images: [post.imageUrl],
+      images: [bannerImage],
+    },
+    robots: {
+      index: isPublished,
+      follow: isPublished,
     },
   };
 }
@@ -95,48 +109,32 @@ export default async function BlogPostPage({
     resolvedSearchParams?.preview === "true" || resolvedSearchParams?.preview === "1";
 
   const catalog = await getResolvedCatalog();
-  const post = getBlogPost(slug, catalog.blogs);
+  const post = resolveBlogPostBySlug(slug, catalog.blogs, isPreview);
 
   if (!post) {
     notFound();
   }
 
-  // Never display unpublished drafts to ordinary visitors unless explicitly previewing
+  // Never display unpublished drafts to ordinary visitors unless explicitly in admin preview mode
   if (!isPostPublished(post) && !isPreview) {
     notFound();
   }
 
   const articleUrl = post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
 
-  // JSON-LD structured data for Google Search
-  const blogPostingLd = {
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    headline: post.title,
-    description: post.excerpt,
-    image: post.imageUrl,
-    datePublished: post.publishedAt,
-    dateModified: post.updatedAt || post.publishedAt,
-    author: {
-      "@type": "Person",
-      name: post.author,
-      jobTitle: post.authorRole,
-    },
-    publisher: {
-      "@type": "Organization",
-      name: SITE_CONFIG.brandName,
-      url: SITE_URL,
-      logo: {
-        "@type": "ImageObject",
-        url: `${SITE_URL}/logo.jpeg`,
-      },
-    },
-    mainEntityOfPage: {
-      "@type": "WebPage",
-      "@id": articleUrl,
-    },
-    keywords: post.tags.join(", "),
-  };
+  // JSON-LD structured data for Google Search (BlogPosting, BreadcrumbList, and FAQPage)
+  const structuredData: Record<string, unknown>[] = [
+    blogPostingLd(post, articleUrl),
+    breadcrumbListLd([
+      { name: "Home", url: "/" },
+      { name: "Spiritual Blog", url: "/blog" },
+      { name: post.title, url: `/blog/${post.slug}` },
+    ]),
+  ];
+
+  if (post.faqs && post.faqs.length > 0) {
+    structuredData.push(pujaFaqLd(post.faqs));
+  }
 
   const relatedPosts = activeBlogPosts(catalog.blogs)
     .filter((p) => p.slug !== post.slug)
@@ -144,11 +142,7 @@ export default async function BlogPostPage({
 
   return (
     <>
-      {/* Schema.org BlogPosting metadata */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogPostingLd) }}
-      />
+      <JsonLd data={structuredData} />
       <BlogViewTracker title={post.title} slug={post.slug} />
       <main className="bg-cream min-h-screen pt-20 sm:pt-32 md:pt-40 lg:pt-44 pb-20">
         {/* Breadcrumbs Navigation */}
@@ -188,7 +182,7 @@ export default async function BlogPostPage({
                 <div>
                   <p className="text-xs font-bold leading-tight">Admin Preview Mode</p>
                   <p className="text-[11px] text-amber-800">
-                    This post is currently in <span className="font-semibold uppercase tracking-wider">{post.status || "draft"}</span> status and is invisible to public visitors.
+                    This post is currently in <span className="font-semibold uppercase tracking-wider">{post.status || "draft"}</span> status and is invisible to public visitors and search engines.
                   </p>
                 </div>
               </div>
@@ -249,7 +243,7 @@ export default async function BlogPostPage({
           <div className="relative mt-6 h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-3xl border border-saffron-100 shadow-card">
             <Image
               src={post.imageUrl}
-              alt={post.title}
+              alt={post.imageAlt || post.title}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 896px"
@@ -260,9 +254,11 @@ export default async function BlogPostPage({
           {/* Article Body Content */}
           <div className="mt-8 rounded-3xl border border-saffron-100/90 bg-white p-6 sm:p-10 shadow-soft space-y-8">
             {/* Introduction */}
-            <p className="text-sm sm:text-base leading-relaxed text-slate-700 font-medium border-l-4 border-saffron-500 pl-4 py-1 italic">
-              {post.content.introduction}
-            </p>
+            <div className="border-l-4 border-saffron-500 pl-4 py-1 italic bg-saffron-50/40 rounded-r-xl">
+              <p className="text-sm sm:text-base leading-relaxed text-slate-700 font-medium">
+                {post.content.introduction}
+              </p>
+            </div>
 
             {/* Sections */}
             {post.content.sections.map((section, idx) => (
@@ -270,7 +266,7 @@ export default async function BlogPostPage({
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                   {section.heading}
                 </h2>
-                <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
+                <p className="text-xs sm:text-sm leading-relaxed text-slate-700 whitespace-pre-line">
                   {section.body}
                 </p>
 
@@ -292,6 +288,40 @@ export default async function BlogPostPage({
               </section>
             ))}
 
+            {/* Optional Structured Table */}
+            {post.table && (
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-ink">
+                  <TableIcon className="h-4 w-4 text-saffron-600" />
+                  <span>{post.table.caption || "Vedic Guide Table"}</span>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-saffron-200">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-saffron-50 text-saffron-950 font-bold border-b border-saffron-200">
+                      <tr>
+                        {post.table.headers.map((header, hIdx) => (
+                          <th key={hIdx} className="p-3 whitespace-nowrap">
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-saffron-100">
+                      {post.table.rows.map((row, rIdx) => (
+                        <tr key={rIdx} className="hover:bg-amber-50/40 transition-colors">
+                          {row.map((cell, cIdx) => (
+                            <td key={cIdx} className="p-3 text-slate-700">
+                              {cell}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
             {/* Conclusion */}
             <section className="space-y-3 pt-4 border-t border-saffron-100">
               <h3 className="font-display text-lg font-bold text-ink">
@@ -302,28 +332,90 @@ export default async function BlogPostPage({
               </p>
             </section>
 
-            {/* Internal Link to Corresponding Group Puja */}
-            <div className="rounded-2xl border border-saffron-300 bg-gradient-to-r from-saffron-50 via-white to-amber-50 p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="space-y-1 text-center sm:text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-saffron-700 block">
-                  Recommended Online Seva
-                </span>
-                <h4 className="font-display text-base font-bold text-ink">
-                  Participate in {post.relatedPoojaTitle}
-                </h4>
-                <p className="text-xs text-ink-soft">
-                  Book your individual or family gotra sankalp for this sacred puja online.
-                </p>
-              </div>
+            {/* Optional Frequently Asked Questions */}
+            {post.faqs && post.faqs.length > 0 && (
+              <section className="space-y-4 pt-6 border-t border-saffron-100">
+                <div className="flex items-center gap-2">
+                  <HelpCircle className="h-5 w-5 text-saffron-600" />
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-ink">
+                    Frequently Asked Questions
+                  </h3>
+                </div>
+                <div className="space-y-3">
+                  {post.faqs.map((faq, fIdx) => (
+                    <details
+                      key={fIdx}
+                      className="group rounded-2xl border border-saffron-200/80 bg-cream/15 p-4 transition-colors open:bg-saffron-50/40"
+                    >
+                      <summary className="flex cursor-pointer items-center justify-between text-xs sm:text-sm font-bold text-ink list-none">
+                        <span>{faq.question}</span>
+                        <span className="text-saffron-600 transition-transform group-open:rotate-180">
+                          ▼
+                        </span>
+                      </summary>
+                      <p className="mt-2 text-xs sm:text-sm text-slate-700 leading-relaxed border-t border-saffron-100 pt-2">
+                        {faq.answer}
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
 
-              <Link
-                href={`/book/${post.relatedPoojaSlug}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 text-white px-5 py-2.5 text-xs font-bold shadow-soft transition-all shrink-0 hover:scale-[1.02] active:scale-[0.98]"
-              >
-                <span>Book This Pooja</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
+            {/* Contextual Internal Link: Related Sacred Puja */}
+            {post.relatedPoojaSlug && (
+              <div className="rounded-2xl border border-saffron-300 bg-gradient-to-r from-saffron-50 via-white to-amber-50 p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="space-y-1 text-center sm:text-left">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-saffron-700 block">
+                    Recommended Online Vedic Seva
+                  </span>
+                  <h4 className="font-display text-base font-bold text-ink">
+                    Participate in {post.relatedPoojaTitle || "Sacred Vedic Puja"}
+                  </h4>
+                  <p className="text-xs text-ink-soft">
+                    Book your personalized Gotra Sankalp with certified Vedic pandits and receive blessed prasad.
+                  </p>
+                </div>
+
+                <Link
+                  href={`/puja/${post.relatedPoojaSlug}`}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 text-white px-5 py-2.5 text-xs font-bold shadow-soft transition-all shrink-0 hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  <span>Book This Puja</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
+
+            {/* Contextual Internal Link: Associated Holy Temple */}
+            {post.relatedTempleSlug && (
+              <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/70 via-white to-saffron-50/50 p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                    <Building2 className="h-5 w-5 text-saffron-600" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-900 block">
+                      Associated Sacred Kshetra
+                    </span>
+                    <h5 className="font-display text-sm font-bold text-ink">
+                      {post.relatedTempleTitle || "Sacred Hindu Temple"}
+                    </h5>
+                    <p className="text-[11px] text-ink-soft">
+                      Explore temple history, darshan timings, sacred festivals, and pilgrimage guide.
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href={`/temples/${post.relatedTempleSlug}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-saffron-300 bg-white px-4 py-2 text-xs font-bold text-saffron-800 hover:bg-saffron-50 transition-colors shrink-0"
+                >
+                  <span>View Temple Guide</span>
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            )}
 
             {/* Tags */}
             <div className="pt-2 flex flex-wrap items-center gap-1.5">
@@ -355,7 +447,7 @@ export default async function BlogPostPage({
                     <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
                       <Image
                         src={rel.imageUrl}
-                        alt={rel.title}
+                        alt={rel.imageAlt || rel.title}
                         fill
                         sizes="64px"
                         className="object-cover group-hover:scale-105 transition-transform"
