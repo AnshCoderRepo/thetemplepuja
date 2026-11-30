@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/components/common";
 import { getResolvedCatalog } from "@/lib/server-store";
 import { DEMO_POOJA, SOMESHWAR_POOJA, isDemoSlug, isPoojaActive, type Pooja } from "@/lib/data";
-import { serviceLd } from "@/lib/seo";
+import { serviceLd, SITE_URL } from "@/lib/seo";
 import ServiceClient from "./ServiceClient";
 
 interface Params {
@@ -31,7 +31,6 @@ async function resolvePooja(service: string): Promise<Pooja | null> {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { service } = await params;
   const pooja = await resolvePooja(service);
-  const url = `/book/${service}`;
 
   if (!pooja) {
     return {
@@ -41,6 +40,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     };
   }
 
+  const fullUrl = `${SITE_URL}/puja/${pooja.slug}`;
   const title = `Book ${pooja.title} Online | templepujasewa`;
 
   const description =
@@ -52,12 +52,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description,
     alternates: {
-      canonical: url,
+      canonical: fullUrl,
     },
     openGraph: {
       title,
       description,
-      url,
+      url: fullUrl,
       type: "website",
     },
   };
@@ -69,7 +69,7 @@ export default async function ServicePage({ params }: Params) {
 
   return (
     <>
-      {pooja && <JsonLd data={serviceLd(pooja)} />}
+      {pooja && <JsonLd data={serviceLd(pooja, `${SITE_URL}/puja/${pooja.slug}`)} />}
       <ServiceClient service={service} />
     </>
   );

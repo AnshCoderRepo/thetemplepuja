@@ -5,6 +5,7 @@ import { DevoteeLoginForm } from "@/features/auth";
 export const metadata: Metadata = {
   title: "Login | templepujasewa",
   description: "Sign in to your devotee account to view bookings, history, and sacred seva details.",
+  robots: { index: false, follow: false },
 };
 
 

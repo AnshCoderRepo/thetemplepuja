@@ -32,6 +32,46 @@ const nextConfig = {
         ? { exclude: ["error", "warn"] }
         : false,
   },
+  // Permanent 301 redirects for legacy, alias, and redirected routes
+  async redirects() {
+    return [
+      {
+        source: "/privacy",
+        destination: "/privacy-policy",
+        permanent: true,
+      },
+      {
+        source: "/terms-and-conditions",
+        destination: "/terms",
+        permanent: true,
+      },
+      {
+        source: "/refund",
+        destination: "/refund-policy",
+        permanent: true,
+      },
+      {
+        source: "/cancellation-policy",
+        destination: "/refund-policy",
+        permanent: true,
+      },
+      {
+        source: "/shipping",
+        destination: "/shipping-policy",
+        permanent: true,
+      },
+      {
+        source: "/book/form",
+        destination: "/book",
+        permanent: true,
+      },
+      {
+        source: "/pooja/:slug*",
+        destination: "/puja/:slug*",
+        permanent: true,
+      },
+    ];
+  },
   // Cache-Control headers for static assets and media endpoints
   async headers() {
     return [

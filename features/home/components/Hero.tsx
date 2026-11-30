@@ -294,12 +294,34 @@ export default function Hero() {
       : siteContent?.hero?.subtitle) ||
     siteContent?.hero?.subtitle ||
     (locale === "hi"
-      ? "प्रमाणित पंडित। प्रामाणिक वैदिक अनुष्ठान। व्यक्तिगत संकल्प और पावन प्रसाद सेवा।"
+      ? "प्रमाणित वैदिक पंडितों से ऑनलाइन पूजा बुक करें — रुद्राभिषेक, सत्यनारायण कथा, महामृत्युंजय जाप और पावन मंदिर अनुष्ठान। व्यक्तिगत संकल्प और घर तक पावन प्रसाद।"
       : locale === "te"
-      ? "ధృవీకరించబడిన పండితులు. ప్రామాణిక వేద పూజలు. వ్యక్తిగత సంకల్పం మరియు పవిత్ర ప్రసాదం."
+      ? "రుద్రాభిషేకం, సత్యనారాయణ వ్రతం మరియు మహా మృత్యుంజయ జపం కోసం ధృవీకరించబడిన పండితులతో ఆన్‌లైన్ పూజా బుకింగ్. పవిత్ర సంకల్పం మరియు ప్రసాదం."
       : locale === "ta"
-      ? "சரிபார்க்கப்பட்ட பண்டிதர்கள். பிரமாணிக வேத சடங்குகள். தனிப்பயன் சங்கல்பம் மற்றும் புனித பிரசாதம்."
-      : "Verified pandits. Authentic Vedic rituals. Dedicated sankalp and sacred prasad delivery.");
+      ? "ருத்ராபிஷேகம், சத்யநாராயண பூஜை மற்றும் மகா மிருத்யுஞ்சய ஜபம் ஆகியவற்றிற்கான ஆன்லைன் பூஜை முன்பதிவு. நேரடி சங்கல்பம் மற்றும் பிரசாதம்."
+      : "Book verified pandits online for authentic Vedic pujas — Rudrabhishek, Satyanarayan Katha, Mahamrityunjay Jaap, and sacred temple rituals with live Gotra Sankalp and doorstep prasad.");
+
+  const evergreenH1 = {
+    en: {
+      prefix: "Online Puja Booking – ",
+      highlight: "Verified Pandit Ji Se Ghar Baithe Puja Karwayein",
+    },
+    hi: {
+      prefix: "ऑनलाइन पूजा बुकिंग – ",
+      highlight: "प्रमाणित पंडित जी से घर बैठे पूजा करवाएं",
+    },
+    te: {
+      prefix: "ఆన్‌లైన్ పూజా బుకింగ్ – ",
+      highlight: "ధృవీకరించబడిన పండితులతో ఇంట్లోనే పూజ జరిపించండి",
+    },
+    ta: {
+      prefix: "ஆன்லைன் பூஜை முன்பதிவு – ",
+      highlight: "சான்றளிக்கப்பட்ட பண்டிதர்களுடன் வீட்டில் பூஜை",
+    },
+  }[locale] || {
+    prefix: "Online Puja Booking – ",
+    highlight: "Verified Pandit Ji Se Ghar Baithe Puja Karwayein",
+  };
 
   const fallbackCta =
     (locale === "hi"
@@ -404,38 +426,28 @@ export default function Hero() {
               )}
             </div>
 
-            {/* Main Headline */}
+            {/* Evergreen Primary H1 */}
             <h1 className="mt-2 sm:mt-2.5 font-display text-2xl sm:text-3xl md:text-3.5xl lg:text-4xl xl:text-4.5xl font-bold tracking-tight text-white leading-[1.14]">
-              {displayTitle.includes(":") ? (
-                <>
-                  <span>{displayTitle.split(":")[0]}:</span>
-                  <span className="block bg-gradient-to-r from-saffron-400 via-amber-200 to-saffron-300 bg-clip-text text-transparent">
-                    {displayTitle.split(":")[1]}
-                  </span>
-                </>
-              ) : displayTitle.includes("with") ? (
-                <>
-                  {displayTitle.split("with")[0]}
-                  <span className="block bg-gradient-to-r from-saffron-400 via-amber-200 to-saffron-300 bg-clip-text text-transparent">
-                    with {displayTitle.split("with")[1]}
-                  </span>
-                </>
-              ) : displayTitle.includes("Home") ? (
-                <>
-                  Bring the{" "}
-                  <span className="bg-gradient-to-r from-saffron-400 via-amber-200 to-saffron-300 bg-clip-text text-transparent">
-                    Divine Home
-                  </span>
-                </>
-              ) : (
-                <span className="bg-gradient-to-r from-white via-amber-100 to-saffron-200 bg-clip-text text-transparent">
-                  {displayTitle}
-                </span>
-              )}
+              <span>{evergreenH1.prefix}</span>
+              <span className="block bg-gradient-to-r from-saffron-400 via-amber-200 to-saffron-300 bg-clip-text text-transparent">
+                {evergreenH1.highlight}
+              </span>
             </h1>
 
+            {/* Active Festival / Seasonal Highlight Banner */}
+            {activeFestival && (
+              <div className="mt-2.5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500/20 via-saffron-500/15 to-transparent border border-amber-400/30 px-3 py-1.5 text-xs text-amber-200">
+                <Sparkles className="h-3.5 w-3.5 text-saffron-400 shrink-0" />
+                <span className="font-semibold text-white">{displayTitle}</span>
+                <span className="text-amber-400/60 hidden sm:inline">•</span>
+                <span className="text-[11px] text-amber-300/90 hidden sm:inline">
+                  {getLocalizedFestivalCountdown(activeFestival, locale)}
+                </span>
+              </div>
+            )}
+
             {/* Subtitle / Description */}
-            <p className="mt-1.5 sm:mt-2 max-w-xl text-xs sm:text-sm leading-relaxed text-slate-300 line-clamp-2">
+            <p className="mt-2 max-w-xl text-xs sm:text-sm leading-relaxed text-slate-300 line-clamp-2">
               {displaySubtitle}
             </p>
 

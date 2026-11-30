@@ -214,9 +214,7 @@ export async function getResolvedCatalog(): Promise<{
     chatbotKnowledge: o.chatbotKnowledge ?? DEFAULT_CHATBOT_KNOWLEDGE,
     chatbotSettings: o.chatbotSettings ?? DEFAULT_CHATBOT_SETTINGS,
     platformSettings: o.platformSettings ?? {
-      whatsappChannelUrl:
-        process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL ||
-        "https://whatsapp.com/channel/0029Vaexample",
+      whatsappChannelUrl: process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL || "",
     },
     testimonials: o.testimonials ?? staticTestimonials,
     faqs: o.faqs ?? staticFaqs,
@@ -299,9 +297,7 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   const overrides = await withFallback((s) => s.getCatalogOverrides());
   return (
     overrides.platformSettings ?? {
-      whatsappChannelUrl:
-        process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL ||
-        "https://whatsapp.com/channel/0029Vaexample",
+      whatsappChannelUrl: process.env.NEXT_PUBLIC_WHATSAPP_CHANNEL_URL || "",
     }
   );
 }

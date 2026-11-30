@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Poppins } from "next/font/google";
+import { Noto_Sans_Devanagari, Playfair_Display, Poppins } from "next/font/google";
 import "./globals.css";
 
 import dynamic from "next/dynamic";
@@ -17,10 +17,17 @@ const sans = Poppins({
   variable: "--font-sans",
   display: "swap",
 });
+
+const devanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari"],
+  weight: ["400", "600", "700"],
+  variable: "--font-devanagari",
+  display: "swap",
+});
 import { SITE_URL } from "@/lib/seo";
 import { ErrorBoundary } from "@/components/common";
 import { PublicHeader } from "@/components/layout";
-import { MetaPixel } from "@/components/analytics";
+import { MetaPixel, GoogleAnalytics } from "@/components/analytics";
 import Providers from "@/components/providers/Providers";
 import { FB_PIXEL_ID } from "@/lib/meta-pixel";
 
@@ -28,9 +35,15 @@ import GlobalClientModals from "@/components/common/GlobalClientModals";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "templepujasewa | Online Pooja Booking & Sacred Rituals",
+  title: {
+    default: "TemplePujaSewa | Online Puja Booking & Vedic Rituals",
+    template: "%s | TemplePujaSewa",
+  },
   description:
     "Book pandit ji online for Satyanarayan Katha, Griha Pravesh, Rudrabhishek, Shani Dev Pooja, Navgraha Shanti. Certified pandits, authentic Vedic rituals and HD video recordings of every pooja.",
+  alternates: {
+    canonical: "./",
+  },
   icons: {
     icon: [
       { url: "/icon.png", type: "image/png" },
@@ -53,6 +66,14 @@ export const metadata: Metadata = {
       "Book pandit ji online for Satyanarayan Katha, Griha Pravesh, Rudrabhishek, Shani Dev Pooja, Navgraha Shanti. Certified pandits, authentic Vedic rituals and HD video recordings of every pooja.",
     images: ["/logo.png"],
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    other: {
+      ...(process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION
+        ? { "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION }
+        : {}),
+    },
+  },
 };
 
 export default function RootLayout({
@@ -62,31 +83,9 @@ export default function RootLayout({
     <html
       lang="hi"
       suppressHydrationWarning
-      className={`${display.variable} ${sans.variable}`}
+      className={`${display.variable} ${sans.variable} ${devanagari.variable}`}
     >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          rel="preload"
-          as="style"
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          rel="preload"
-          as="image"
-          href="/hero-ganesha-marble.jpg"
-          fetchPriority="high"
-        />
-        <link rel="preconnect" href="https://images.unsplash.com" />
         <link rel="preconnect" href="https://connect.facebook.net" />
         <link rel="dns-prefetch" href="https://checkout.razorpay.com" />
         <link rel="dns-prefetch" href="https://api.razorpay.com" />
@@ -126,6 +125,7 @@ export default function RootLayout({
       <body className="font-sans" suppressHydrationWarning>
         <Providers>
           <MetaPixel />
+          <GoogleAnalytics />
           <ErrorBoundary>
             <PublicHeader />
             {children}

@@ -1,29 +1,17 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { MessageCircle } from "lucide-react";
-import InteractiveImageAccordion, {
-  type ImageAccordionItem,
-} from "@/components/ui/interactive-image-accordion";
+import { MessageCircle, ChevronDown, HelpCircle, Sparkles } from "lucide-react";
 import { Reveal, SectionHeading } from "@/components/common";
 import { faqs as defaultFaqs, getLocalizedFaqQ, getLocalizedFaqA, type FaqItem } from "@/lib/data";
 import { getCatalogFaqs } from "@/lib/catalog";
 import { fetchCatalog } from "@/lib/api";
 import { useI18n } from "@/components/providers";
 
-// Atmospheric imagery for the FAQ tiles (verified Unsplash photos).
-const faqImages = [
-  "https://images.unsplash.com/photo-1519810755548-39cd217da494?q=80&w=900&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1501785888041-af3ef285b470?q=80&w=900&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?q=80&w=900&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?q=80&w=900&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1493246507139-91e8fad9978e?q=80&w=900&auto=format&fit=crop",
-  "https://images.unsplash.com/photo-1465101162946-4377e57745c3?q=80&w=900&auto=format&fit=crop",
-];
-
 export default function FAQ() {
   const { t, locale } = useI18n();
   const [faqList, setFaqList] = useState<FaqItem[]>(() => getCatalogFaqs());
+  const [openIndex, setOpenIndex] = useState<number | null>(0); // First item open by default for immediate context
 
   const refreshFaqs = useCallback(async () => {
     try {
@@ -60,12 +48,9 @@ export default function FAQ() {
 
   const displayFaqs = activeFaqs.length > 0 ? activeFaqs : defaultFaqs;
 
-  const accordionItems: ImageAccordionItem[] = displayFaqs.map((faq, i) => ({
-    id: i + 1,
-    title: getLocalizedFaqQ(faq, locale),
-    answer: getLocalizedFaqA(faq, locale),
-    imageUrl: faqImages[i % faqImages.length],
-  }));
+  const toggleFaq = (index: number) => {
+    setOpenIndex((prev) => (prev === index ? null : index));
+  };
 
   const supportContent = {
     hi: {
@@ -96,36 +81,78 @@ export default function FAQ() {
 
   return (
     <section id="faq" className="section-pad bg-cream relative overflow-hidden">
-      <div className="container-px relative">
+      <div className="container-px relative max-w-5xl mx-auto">
         <SectionHeading
           eyebrow={t("faq.title")}
           title={`${t("faq.title")} ${t("faq.titleHighlight")}`}
           subtitle={t("faq.subtitle")}
         />
 
-        {/* Full-width Interactive Image Accordion */}
-        <div className="mt-8 sm:mt-12 w-full">
-          <InteractiveImageAccordion items={accordionItems} />
+        {/* Clean, Fast, Image-Free Accessible Devotional Accordion */}
+        <div className="mt-8 sm:mt-12 space-y-3.5">
+          {displayFaqs.map((faq, index) => {
+            const question = getLocalizedFaqQ(faq, locale);
+            const answer = getLocalizedFaqA(faq, locale);
+            const isOpen = openIndex === index;
+
+            return (
+              <div
+                key={faq.id || index}
+                className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
+                  isOpen
+                    ? "border-saffron-300 bg-white shadow-soft"
+                    : "border-saffron-200/80 bg-white/70 hover:border-saffron-300 hover:bg-white"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleFaq(index)}
+                  aria-expanded={isOpen}
+                  className="w-full flex items-center justify-between gap-4 p-5 sm:p-6 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400"
+                >
+                  <span className="font-display text-sm sm:text-base font-bold text-ink flex items-center gap-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-saffron-100 text-saffron-800 text-xs font-bold">
+                      {index + 1}
+                    </span>
+                    <span>{question}</span>
+                  </span>
+                  <ChevronDown
+                    className={`h-5 w-5 text-saffron-600 shrink-0 transition-transform duration-300 ${
+                      isOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-0 border-t border-saffron-100/70 mt-1">
+                    <div className="pt-3 text-xs sm:text-sm text-ink-soft leading-relaxed space-y-2">
+                      <p>{answer}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
         {/* Support card */}
-        <Reveal delay={200}>
+        <Reveal delay={150}>
           <div className="mx-auto mt-12 max-w-xl text-center">
-            <div className="rounded-3xl border border-saffron-100 bg-white p-6 shadow-soft sm:p-8">
+            <div className="rounded-3xl border border-saffron-200/90 bg-white p-6 shadow-card sm:p-8">
               <span className="text-3xl">💬</span>
               <h3 className="mt-3 font-display text-lg font-bold text-ink">
                 {supportContent.title}
               </h3>
-              <p className="mt-1 text-sm text-ink-soft">
+              <p className="mt-1 text-xs sm:text-sm text-ink-soft">
                 {supportContent.subtitle}
               </p>
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent("open-chat-widget"))}
-                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-[#20bd5a] transition-all cursor-pointer"
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-soft hover:bg-[#20bd5a] transition-all cursor-pointer"
               >
                 <MessageCircle className="h-4 w-4" />
-                {supportContent.btn}
+                <span>{supportContent.btn}</span>
               </button>
             </div>
           </div>

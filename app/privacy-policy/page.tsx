@@ -15,6 +15,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Footer } from "@/components/layout";
+import { JsonLd } from "@/components/common";
 import { SITE_CONFIG, getWhatsAppUrl } from "@/lib/config";
 import { SITE_URL } from "@/lib/seo";
 
@@ -40,8 +41,32 @@ export default function PrivacyPolicyPage() {
     "Namaste, I have a query regarding my privacy and personal data on TemplePujaSewa."
   );
 
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "Home",
+            item: SITE_URL,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "Privacy Policy",
+            item: `${SITE_URL}/privacy-policy`,
+          },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-cream flex flex-col justify-between">
+      <JsonLd data={structuredData} />
       <main className="flex-1 pt-24 sm:pt-28 md:pt-32 pb-16">
         {/* ─── Breadcrumb Navigation ─── */}
         <div className="container-px mx-auto max-w-4xl mb-6">
@@ -77,10 +102,10 @@ export default function PrivacyPolicyPage() {
               protects, and stores personal data when you access or book spiritual and ritual services
               through{" "}
               <a
-                href="https://www.templepujasewa.com/"
+                href="https://templepujasewa.com/"
                 className="text-saffron-600 underline hover:text-saffron-700 font-medium"
               >
-                https://www.templepujasewa.com/
+                https://templepujasewa.com/
               </a>
               .
             </p>
@@ -301,12 +326,23 @@ export default function PrivacyPolicyPage() {
                     <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] block">
                       Helpline / WhatsApp
                     </span>
-                    <a
-                      href={`tel:${SITE_CONFIG.contact.phoneRaw}`}
-                      className="text-saffron-600 hover:underline font-bold"
-                    >
-                      {SITE_CONFIG.contact.phoneDisplay}
-                    </a>
+                    {SITE_CONFIG.contact.phoneRaw ? (
+                      <a
+                        href={`tel:${SITE_CONFIG.contact.phoneRaw}`}
+                        className="text-saffron-600 hover:underline font-bold"
+                      >
+                        {SITE_CONFIG.contact.phoneDisplay}
+                      </a>
+                    ) : (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-saffron-600 hover:underline font-bold"
+                      >
+                        Support on WhatsApp
+                      </a>
+                    )}
                   </div>
                   <div>
                     <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px] block">

@@ -76,6 +76,10 @@ import {
   trackPurchase,
   trackCustomEvent,
 } from "@/lib/meta-pixel";
+import {
+  trackPaymentSuccess as trackGaPaymentSuccess,
+  trackPaymentFailure as trackGaPaymentFailure,
+} from "@/lib/gtag";
 
 export interface BookingFlowProps {
   pooja?: Pooja;
@@ -1200,6 +1204,15 @@ export default function BookingFlow({
       `pur_${bId}`
     );
 
+    // Track GA4 verified purchase
+    trackGaPaymentSuccess({
+      bookingId: bId,
+      slug: selectedPooja?.slug || prayerSlug,
+      title: selectedPooja?.title || "Sacred Pooja",
+      amount: finalTotal,
+      paymentMethod: "upi_qr",
+    });
+
     removeIncompleteBooking(bId);
     clearActiveBookingSession();
     setIsProcessingPayment(false);
@@ -1347,6 +1360,15 @@ export default function BookingFlow({
       },
       `pur_${bookingId}`
     );
+
+    // Track GA4 verified purchase
+    trackGaPaymentSuccess({
+      bookingId,
+      slug: selectedPooja?.slug || prayerSlug,
+      title: selectedPooja?.title || "Sacred Pooja",
+      amount: paidTotal,
+      paymentMethod: "razorpay",
+    });
 
     removeIncompleteBooking(bookingId);
     clearActiveBookingSession();

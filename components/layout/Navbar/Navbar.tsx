@@ -16,7 +16,7 @@ export const navLinks = [
   { label: "Pujas", href: "/#poojas" },
   { label: "Temples", href: "/temples" },
   { label: "Blog", href: "/blog" },
-  { label: "Contact Us", href: "/#contact" },
+  { label: "Contact Us", href: "/contact" },
 ];
 
 interface NavbarProps {
@@ -49,7 +49,7 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
     { label: t("nav.bookPooja"), href: "/#poojas" },
     { label: t("nav.temples"), href: "/temples" },
     { label: t("nav.blog"), href: "/blog" },
-    { label: t("nav.contact"), href: "/#contact" },
+    { label: t("nav.contact"), href: "/contact" },
   ];
 
   return (

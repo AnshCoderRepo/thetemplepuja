@@ -70,18 +70,10 @@ export default function TempleImage({
       onClick={onClick}
       className={`relative h-full w-full overflow-hidden bg-slate-950 flex items-center justify-center ${className}`}
     >
-      {/* Ambient blurred backdrop to softly fill letterbox without clipping or distortion */}
-      <Image
-        src={currentSrc}
-        alt=""
-        aria-hidden="true"
-        fill
-        sizes="50vw"
-        className="object-cover blur-md opacity-35 scale-110 pointer-events-none"
-        unoptimized={!isConfiguredImageSource(currentSrc)}
-      />
+      {/* Ambient gradient backdrop to softly fill letterbox without redundant image decoding */}
+      <div className="absolute inset-0 bg-radial from-slate-900/80 via-slate-950 to-black pointer-events-none" />
 
-      {/* Uncropped foreground image preserving 100% of the original aspect ratio */}
+      {/* Primary image preserving authentic aspect ratio */}
       <Image
         src={currentSrc}
         alt={alt}

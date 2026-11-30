@@ -39,6 +39,7 @@ import {
 } from "@/lib/data";
 import { formatINR } from "@/lib/format";
 import { trackViewContent, trackBookingStart } from "@/lib/meta-pixel";
+import { trackPujaView, trackBookingCtaClick } from "@/lib/gtag";
 
 function ServiceInner({ service }: { service: string }) {
   const { locale, t } = useI18n();
@@ -115,6 +116,12 @@ function ServiceInner({ service }: { service: string }) {
         content_type: "product",
         value: pooja.price,
         currency: "INR",
+      });
+      trackPujaView({
+        slug: pooja.slug,
+        title: locTitle || pooja.title,
+        category: pooja.category,
+        price: pooja.price,
       });
     }
   }, [locTitle, pooja]);
@@ -208,6 +215,10 @@ function ServiceInner({ service }: { service: string }) {
       content_ids: [pooja.slug],
       value: pooja.price,
       currency: "INR",
+    });
+    trackBookingCtaClick({
+      slug: pooja.slug,
+      title: locTitle || pooja.title,
     });
     openBooking(pooja.slug);
   };

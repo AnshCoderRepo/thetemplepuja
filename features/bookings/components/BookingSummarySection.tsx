@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { CreditCard, Edit3, Lock, ShieldCheck } from "lucide-react";
 import { getLocalizedPoojaTitle, type Pooja } from "@/lib/data";
 import { formatINR } from "@/lib/format";
@@ -257,10 +258,27 @@ export default function BookingSummarySection({
             <span>Proceed to Payment ({formatINR(total)})</span>
           </button>
 
-          <p className="text-center text-[10px] text-ink-soft flex items-center justify-center gap-1">
-            <ShieldCheck className="h-3 w-3 text-emerald-600" />
-            <span>100% Secure 256-bit encrypted checkout via Razorpay</span>
-          </p>
+          <div className="text-center text-[10px] text-ink-soft leading-relaxed space-y-1">
+            <p className="flex items-center justify-center gap-1">
+              <ShieldCheck className="h-3 w-3 text-emerald-600 shrink-0" />
+              <span>100% Secure 256-bit encrypted checkout via Razorpay</span>
+            </p>
+            <p className="text-ink-soft/80">
+              By proceeding, you agree to our{" "}
+              <Link href="/terms" target="_blank" className="underline hover:text-saffron-700">
+                Terms
+              </Link>
+              ,{" "}
+              <Link href="/privacy-policy" target="_blank" className="underline hover:text-saffron-700">
+                Privacy Policy
+              </Link>
+              , and{" "}
+              <Link href="/refund-policy" target="_blank" className="underline hover:text-saffron-700">
+                Cancellation &amp; Refund Policy
+              </Link>
+              .
+            </p>
+          </div>
         </div>
       </div>
     </div>
