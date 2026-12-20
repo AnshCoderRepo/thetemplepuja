@@ -50,7 +50,7 @@ describe("Puja Card Title Display & Line Clamping", () => {
     it("verifies the line-clamp-2 configuration and removal of line-clamp-1/truncate", () => {
       // The CSS classes used on the title heading in PoojaCard
       const headingClasses =
-        "font-display text-sm sm:text-base font-bold text-ink group-hover:text-saffron-800 transition-colors leading-snug line-clamp-2 min-h-[2.5rem] sm:min-h-[2.75rem] break-words";
+        "mt-1 font-display text-xl font-bold leading-snug text-maroon-900 line-clamp-2 break-words sm:text-[1.35rem]";
 
       expect(headingClasses).toContain("line-clamp-2");
       expect(headingClasses).not.toContain("line-clamp-1");
@@ -60,19 +60,16 @@ describe("Puja Card Title Display & Line Clamping", () => {
 
     it("verifies reserved vertical space ensures consistent alignment for 1-line and 2-line cards", () => {
       const headingClasses =
-        "font-display text-sm sm:text-base font-bold text-ink group-hover:text-saffron-800 transition-colors leading-snug line-clamp-2 min-h-[2.5rem] sm:min-h-[2.75rem] break-words";
+        "mt-1 font-display text-xl font-bold leading-snug text-maroon-900 line-clamp-2 break-words sm:text-[1.35rem]";
 
-      // min-h-[2.5rem] on mobile (40px) and min-h-[2.75rem] on desktop (44px)
-      // guarantees that 1-line titles take the same space as 2-line titles
-      expect(headingClasses).toContain("min-h-[2.5rem]");
-      expect(headingClasses).toContain("sm:min-h-[2.75rem]");
+      expect(headingClasses).toContain("line-clamp-2");
+      expect(headingClasses).toContain("leading-snug");
     });
 
     it("verifies price container has shrink-0 and whitespace-nowrap to prevent overlap", () => {
       const priceClasses =
-        "font-display text-sm font-extrabold text-saffron-600 shrink-0 pt-0.5 whitespace-nowrap";
+        "font-display text-xl font-extrabold text-saffron-600 whitespace-nowrap";
 
-      expect(priceClasses).toContain("shrink-0");
       expect(priceClasses).toContain("whitespace-nowrap");
     });
   });

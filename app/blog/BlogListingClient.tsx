@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { BlogPost } from "@/lib/blog-data";
+import { isConfiguredImageSource, resolveSafeImageSrc } from "@/lib/image-utils";
 
 interface BlogListingClientProps {
   initialPosts: BlogPost[];
@@ -146,14 +147,20 @@ export default function BlogListingClient({ initialPosts }: BlogListingClientPro
                 href={`/blog/${post.slug}`}
                 className="relative h-52 w-full overflow-hidden bg-slate-100 block"
               >
-                <Image
-                  src={post.imageUrl}
-                  alt={post.imageAlt || post.title}
-                  fill
-                  priority={idx === 0}
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-cover transition-transform duration-500 group-hover:scale-105"
-                />
+                {(() => {
+                  const safeImg = resolveSafeImageSrc(post.imageUrl);
+                  return (
+                    <Image
+                      src={safeImg}
+                      alt={post.imageAlt || post.title}
+                      fill
+                      priority={idx === 0}
+                      unoptimized={!isConfiguredImageSource(safeImg)}
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  );
+                })()}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-60" />
                 <span className="absolute bottom-3 left-3.5 rounded-full bg-black/60 backdrop-blur-md px-3 py-1 text-[11px] font-bold text-amber-200 border border-white/20">
                   {post.category}

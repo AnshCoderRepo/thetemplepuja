@@ -25,3 +25,55 @@ export function isConfiguredImageSource(src?: string | null): boolean {
     return false;
   }
 }
+
+/**
+ * Normalizes any image URL so Next.js <Image /> never throws on empty, relative
+ * (missing leading slash), or malformed URLs during server rendering.
+ */
+export function resolveSafeImageSrc(
+  src?: string | null,
+  fallback = "/hero-ganesha-marble.jpg"
+): string {
+  if (typeof src !== "string") return fallback;
+  const clean = src.trim();
+  if (!clean) return fallback;
+  if (clean.startsWith("/") || clean.startsWith("data:") || clean.startsWith("blob:")) {
+    return clean;
+  }
+  if (clean.startsWith("./")) {
+    return clean.slice(1);
+  }
+  try {
+    const parsed = new URL(clean);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return clean;
+    }
+  } catch {
+    // Malformed URL
+  }
+  return fallback;
+}
+
+/**
+ * Checks whether a user-typed image URL looks complete enough to request
+ * a preview without spamming 400s on partial keystrokes (e.g. "/f", "/fest").
+ */
+export function isPreviewableImageUrl(src?: string | null): boolean {
+  if (typeof src !== "string") return false;
+  const clean = src.trim();
+  if (!clean) return false;
+  if (clean.startsWith("data:image/") || clean.startsWith("blob:")) return true;
+  if (clean.startsWith("/api/media/")) return clean.length > "/api/media/".length + 3;
+  if (clean.startsWith("/")) {
+    return /\.(jpg|jpeg|png|webp|avif|gif|svg)(\?.*)?$/i.test(clean);
+  }
+  try {
+    const parsed = new URL(clean);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      parsed.hostname.includes(".")
+    );
+  } catch {
+    return false;
+  }
+}
