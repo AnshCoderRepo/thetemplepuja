@@ -1,28 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock } from "lucide-react";
-import type { Pooja } from "@/lib/data";
+import { Calendar, Check, Clock, MapPin } from "lucide-react";
+import type { Pooja, Temple } from "@/lib/data";
 import {
-  DEFAULT_POOJA_SLUGS,
-  getLocalizedPoojaBenefits,
   getLocalizedPoojaDescription,
-  getLocalizedPoojaNativeBadge,
   getLocalizedPoojaTitle,
   getPoojaSchedule,
   getPoojaBannerImage,
   getLocalizedTempleName,
   resolvePoojaTemple,
-  isPoojaLiveStreamAvailable,
+  upcomingEventSpecs,
 } from "@/lib/data";
 import { formatINR } from "@/lib/format";
+import { SITE_CONFIG } from "@/lib/config";
 import { useI18n } from "@/components/providers";
 import { PoojaImage } from "@/components/common";
-import { useCatalog } from "../hooks/useCatalog";
 import { trackBookingStart } from "@/lib/meta-pixel";
-
-import type { Temple } from "@/lib/data";
+import { useCatalog } from "../hooks/useCatalog";
+import {
+  formatPoojaCardBookedCount,
+  formatPoojaCardDate,
+  getPoojaCardBookedCount,
+  getPoojaCardSlotStatus,
+} from "../services/pooja-card";
 
 export interface PoojaCardProps {
   pooja: Pooja;
@@ -32,11 +34,13 @@ export interface PoojaCardProps {
 export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardProps) {
   const { locale, t } = useI18n();
   const router = useRouter();
+  const { events } = useCatalog();
   const schedule = getPoojaSchedule(p);
-  const isNewlyAdded = Boolean(p.isNew || !DEFAULT_POOJA_SLUGS.includes(p.slug));
+  const matchedEvent =
+    events.find((event) => event.slug === p.slug) ||
+    upcomingEventSpecs.find((event) => event.slug === p.slug);
   const bannerImage = p.imageUrl ? p.imageUrl.trim() : getPoojaBannerImage(p);
   const poojaTitle = getLocalizedPoojaTitle(p, locale);
-  const nativeBadge = getLocalizedPoojaNativeBadge(p, locale);
   const temples = propTemples || [];
   const isHome = p.type === "home";
   const assignedTemple = isHome ? null : resolvePoojaTemple(p, temples);
@@ -45,6 +49,45 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
     : assignedTemple
     ? getLocalizedTempleName(assignedTemple, locale) || assignedTemple.name
     : p.templeName || null;
+  const templeCity = assignedTemple?.city?.trim() || "";
+  const templeLabel = templeName
+    ? templeCity && !templeName.toLowerCase().includes(templeCity.toLowerCase())
+      ? `${templeName}, ${templeCity}`
+      : templeName
+    : isHome
+    ? t("card.doorstepVisit")
+    : null;
+
+  const offersLiveDarshan = !isHome && p.online !== false;
+  const ritualLabel = isHome
+    ? t("card.homePuja")
+    : p.online !== false
+    ? t("card.onlinePuja")
+    : t("card.templePuja");
+  const overlayLine = offersLiveDarshan
+    ? `${ritualLabel} • ${t("card.liveDarshan")}`
+    : ritualLabel;
+
+  const isBadgeVisible = p.showBadge !== false;
+  const customBadge = p.badge?.trim() || "";
+  const categoryLabel = p.category?.trim() || "";
+  const topBadgeText = isBadgeVisible
+    ? customBadge || (isHome ? t("card.homePuja") : t("card.specialSeva"))
+    : null;
+
+  const seatInfo = {
+    capacity: p.capacity ?? matchedEvent?.capacity,
+    bookedSeats: p.bookedSeats ?? matchedEvent?.bookedSeats,
+    seats: p.seats ?? matchedEvent?.seats,
+  };
+  const slotStatus = getPoojaCardSlotStatus(seatInfo);
+  const bookedCount = getPoojaCardBookedCount(seatInfo);
+  const cardDate = formatPoojaCardDate(schedule.dateISO, schedule.date, locale);
+  const inclusions = [
+    t("card.naamGotra"),
+    offersLiveDarshan ? t("card.liveVideo") : t("card.videoProof"),
+    t("card.prasad"),
+  ];
 
   const handleNavigateToPooja = () => {
     trackBookingStart({
@@ -61,190 +104,166 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
     }
   };
 
-  // Ritual Type Badge
-  const ritualTypeBadge =
-    p.type === "home"
-      ? (locale === "hi" ? "गृह पूजा" : locale === "te" ? "ఇంటి పూజ" : locale === "ta" ? "வீட்டு பூஜை" : "Home Puja")
-      : p.online !== false
-      ? (locale === "hi" ? "ऑनलाइन पूजा" : locale === "te" ? "ఆన్‌లైన్ పూజ" : locale === "ta" ? "ஆன்லைன் பூஜை" : "Online Puja")
-      : (locale === "hi" ? "मंदिर पूजा" : locale === "te" ? "దేవాలయ పూజ" : locale === "ta" ? "கோவில் பூஜை" : "Temple Puja");
-
-  // Top-right badge on the image:
-  // If p.showBadge is explicitly false, hide the badge.
-  // If custom badge text is provided (e.g. "DEMO"), use it.
-  // Otherwise fall back to ritual type or native script.
-  const isDifferentFromTitle = Boolean(
-    nativeBadge && nativeBadge.trim() !== poojaTitle.trim()
-  );
-  const fallbackBadgeText = p.badge && p.badge.trim()
-    ? p.badge.trim()
-    : ritualTypeBadge;
-
-  const isBadgeVisible = p.showBadge !== false;
-  const topBadgeText = isBadgeVisible
-    ? (p.badge && p.badge.trim() ? p.badge.trim() : fallbackBadgeText)
-    : null;
+  const ctaLabel = p.ctaText?.trim() || t("card.bookPuja");
 
   return (
-    <div
+    <article
       onClick={handleNavigateToPooja}
-      className="group card-hover flex h-full flex-col overflow-hidden rounded-3xl border border-saffron-100 bg-white shadow-soft cursor-pointer transition-all duration-300 hover:border-saffron-300"
+      className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-[1.75rem] border border-[#eadcc8] bg-white shadow-[0_12px_40px_-18px_rgba(92,26,18,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:border-saffron-300 hover:shadow-[0_18px_44px_-16px_rgba(92,26,18,0.32)]"
     >
-      {/* Banner / Image Area - Clicking directly opens booking for this puja */}
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label={`${t("book.bookNow")}: ${poojaTitle}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleNavigateToPooja();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
+      <div className="p-2.5 pb-0 sm:p-3 sm:pb-0">
+        <div
+          role="button"
+          tabIndex={0}
+          aria-label={`${ctaLabel}: ${poojaTitle}`}
+          onClick={(e) => {
             e.stopPropagation();
             handleNavigateToPooja();
-          }
-        }}
-        className="relative flex w-full aspect-[16/10] sm:aspect-[4/3] items-center justify-center bg-slate-950 text-white overflow-hidden cursor-pointer max-h-[380px] transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2"
-      >
-        <PoojaImage
-          src={bannerImage}
-          alt={poojaTitle}
-          fallbackSize="md"
-          imgClassName="transition-transform duration-300 group-hover:scale-[1.02]"
-        />
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              handleNavigateToPooja();
+            }
+          }}
+          className="relative aspect-[16/10] w-full overflow-hidden rounded-[1.25rem] bg-slate-950 text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2"
+        >
+          <PoojaImage
+            src={bannerImage}
+            alt={poojaTitle}
+            fallbackSize="md"
+            fit="cover"
+            imgClassName="transition-transform duration-500 group-hover:scale-[1.04]"
+          />
 
-        {/* Top badges: Date (left) & Localized category/native badge (right) */}
-        <div className="absolute top-2.5 sm:top-3 inset-x-2.5 sm:inset-x-3 z-10 flex items-center justify-between gap-1.5 pointer-events-none">
-          <span
-            suppressHydrationWarning
-            className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-amber-100 backdrop-blur border border-white/15 flex items-center gap-1 shrink-0 shadow-xs"
-          >
-            <Calendar className="h-3 w-3 text-amber-300 shrink-0" />
-            <span suppressHydrationWarning>{schedule.date}</span>
-          </span>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
 
-          {topBadgeText && (
-            <span className="rounded-full bg-black/65 border border-white/20 px-2.5 py-1 text-[11px] font-bold text-amber-100 backdrop-blur truncate max-w-[50%] shadow-xs">
-              {topBadgeText}
+          <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-start justify-between gap-2 sm:inset-x-3 sm:top-3">
+            <span className="inline-flex max-w-[58%] items-center rounded-lg bg-white/95 px-1.5 py-1 shadow-sm">
+              <Image
+                src="/logo.png"
+                alt={SITE_CONFIG.brandName}
+                width={148}
+                height={46}
+                className="h-7 w-auto object-contain sm:h-8"
+              />
             </span>
-          )}
-        </div>
 
-        {/* Bottom badges: Live broadcast & New */}
-        <div className="absolute bottom-2.5 sm:bottom-3 left-2.5 sm:left-3 z-10 flex items-center gap-1.5 pointer-events-none">
-          {isPoojaLiveStreamAvailable(p) && (
-            <span className="rounded-full bg-rose-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur shadow-xs flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-              Live Broadcast
-            </span>
-          )}
-          {isNewlyAdded && (
-            <span className="rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur shadow-xs">
-              ✨ New
-            </span>
-          )}
-        </div>
-
-        {/* Bottom-right: Temple Name badge */}
-        {templeName && (
-          <div className="absolute bottom-2.5 sm:bottom-3 right-2.5 sm:right-3 z-10 flex items-center justify-end max-w-[55%] sm:max-w-[60%] pointer-events-none">
-            <span
-              title={templeName}
-              className="inline-flex items-center gap-1 rounded-full bg-slate-950/80 backdrop-blur-md border border-amber-400/40 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-[11px] font-semibold text-amber-100 shadow-md group-hover:border-amber-300 transition-colors truncate"
-            >
-              <span className="text-amber-400 shrink-0 text-xs" aria-hidden="true">🛕</span>
-              <span className="truncate">{templeName}</span>
-            </span>
+            {topBadgeText && (
+              <span className="inline-flex max-w-[48%] items-center gap-1 truncate rounded-full bg-maroon-800/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-50 shadow-sm sm:text-[11px]">
+                <span aria-hidden="true">★</span>
+                <span className="truncate">{topBadgeText}</span>
+              </span>
+            )}
           </div>
-        )}
 
-        {/* Subtle hover booking affordance (only when no temple badge present to avoid clutter) */}
-        {!templeName && (
-          <span className="absolute bottom-2.5 sm:bottom-3 right-2.5 sm:right-3 z-10 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[10px] font-bold text-amber-200 backdrop-blur border border-white/15 opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-xs pointer-events-none">
-            <span>{t("book.bookNow")}</span>
-            <span aria-hidden="true">→</span>
-          </span>
-        )}
+          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex flex-col gap-1.5 sm:inset-x-3 sm:bottom-3">
+            <p className="text-[11px] font-semibold text-white drop-shadow sm:text-xs">
+              {overlayLine}
+            </p>
+            <div className="flex items-end justify-between gap-2">
+              {templeLabel ? (
+                <span
+                  title={templeLabel}
+                  className={`inline-flex items-center gap-1 truncate rounded-full bg-black/55 px-2 py-1 text-[10px] font-semibold text-amber-50 backdrop-blur-sm sm:text-[11px] ${
+                    slotStatus ? "max-w-[58%]" : "max-w-[92%]"
+                  }`}
+                >
+                  <MapPin className="h-3 w-3 shrink-0 text-amber-300" />
+                  <span className="truncate">{templeLabel}</span>
+                </span>
+              ) : (
+                <span />
+              )}
+              {slotStatus && (
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold text-white shadow-sm sm:text-[11px] ${
+                    slotStatus === "full" ? "bg-slate-800/90" : "bg-rose-600/95"
+                  }`}
+                >
+                  <span aria-hidden="true">{slotStatus === "full" ? "●" : "🔥"}</span>
+                  {slotStatus === "full" ? t("card.fullyBooked") : t("card.limitedSlots")}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col justify-between p-5">
-        <div>
-          <div className="flex items-start justify-between gap-2.5 sm:gap-3">
-            <div className="flex-1 min-w-0">
-              <h3
-                title={poojaTitle}
-                className="font-display text-sm sm:text-base font-bold text-ink group-hover:text-saffron-800 transition-colors leading-snug line-clamp-2 min-h-[2.5rem] sm:min-h-[2.75rem] break-words"
-              >
-                {poojaTitle}
-              </h3>
-            </div>
-            <span className="font-display text-sm font-extrabold text-saffron-600 shrink-0 pt-0.5 whitespace-nowrap">
-              {formatINR(p.price)}
-            </span>
-          </div>
-
-          {/* Scheduled Date & Time Pill */}
-          <div
-            suppressHydrationWarning
-            className="mt-2.5 mb-2.5 flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-50 via-saffron-50/40 to-amber-50/80 border border-amber-200/80 px-2.5 py-1.5 text-xs text-amber-950 shadow-xs"
-          >
-            <div className="flex items-center gap-1.5 font-bold text-saffron-900 truncate">
-              <Calendar className="h-3.5 w-3.5 text-saffron-600 shrink-0" />
-              <span suppressHydrationWarning className="truncate">{schedule.date}</span>
-            </div>
-            <div className="flex items-center gap-1 font-semibold text-amber-900 shrink-0">
-              <Clock className="h-3.5 w-3.5 text-saffron-600 shrink-0" />
-              <span suppressHydrationWarning>{schedule.time}</span>
-            </div>
-          </div>
-
-          <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-ink-soft">
-            {getLocalizedPoojaDescription(p, locale)}
+      <div className="flex flex-1 flex-col px-4 pb-4 pt-3.5 sm:px-5 sm:pb-5">
+        {categoryLabel && (
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-maroon-700 sm:text-[11px]">
+            {categoryLabel}
           </p>
+        )}
 
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {getLocalizedPoojaBenefits(p, locale)
-              .slice(0, 2)
-              .map((b) => (
-                <span
-                  key={b}
-                  className="rounded-lg bg-saffron-50 px-2 py-0.5 text-[11px] font-medium text-saffron-800"
-                >
-                  ✓ {b}
-                </span>
-              ))}
-          </div>
+        <h3
+          title={poojaTitle}
+          className="mt-1 font-display text-xl font-bold leading-snug text-maroon-900 line-clamp-2 break-words sm:text-[1.35rem]"
+        >
+          {poojaTitle}
+        </h3>
+
+        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-soft sm:text-[13px]">
+          {getLocalizedPoojaDescription(p, locale)}
+        </p>
+
+        <div
+          suppressHydrationWarning
+          className="mt-3 flex flex-wrap items-center gap-2"
+        >
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-950">
+            <Calendar className="h-3.5 w-3.5 text-saffron-600" />
+            <span suppressHydrationWarning>{cardDate}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/90 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-950">
+            <Clock className="h-3.5 w-3.5 text-saffron-600" />
+            <span suppressHydrationWarning>{schedule.time}</span>
+          </span>
         </div>
 
-        <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-saffron-100/60 text-xs">
-          <span className={`inline-flex items-center gap-1 font-semibold px-2 py-0.5 rounded-md text-[11px] shrink-0 border ${
-            p.type === "home"
-              ? "text-blue-800 bg-blue-50 border-blue-200/60"
-              : "text-emerald-800 bg-emerald-50 border-emerald-200/60"
-          }`}>
-            {p.type === "home" ? "🏡 Pandit Doorstep Visit" : "🛕 Temple Mandir Seva"}
-          </span>
+        <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5">
+          {inclusions.map((item) => (
+            <li
+              key={item}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-soft"
+            >
+              <Check className="h-3.5 w-3.5 text-emerald-600" strokeWidth={2.5} />
+              {item}
+            </li>
+          ))}
+        </ul>
+
+        {bookedCount !== null && (
+          <p className="mt-3 text-xs font-semibold text-ink">
+            {formatPoojaCardBookedCount(bookedCount)} {t("card.devoteesBooked")}
+          </p>
+        )}
+
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#efe4d4] pt-3.5">
+          <p className="min-w-0">
+            <span className="block text-[11px] font-medium text-ink-soft">
+              {t("book.priceFrom")}
+            </span>
+            <span className="font-display text-xl font-extrabold text-saffron-600 whitespace-nowrap">
+              {formatINR(p.price)}
+            </span>
+          </p>
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleNavigateToPooja();
             }}
-            aria-label={`${p.ctaText?.trim() || t("book.bookNow")}: ${poojaTitle}`}
-            className="group/btn inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 hover:from-saffron-600 hover:to-saffron-700 active:from-saffron-700 active:to-saffron-800 text-white font-bold text-xs px-3.5 sm:px-4 py-2 shadow-xs hover:shadow-md hover:shadow-saffron-500/25 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2 shrink-0 cursor-pointer"
+            aria-label={`${ctaLabel}: ${poojaTitle}`}
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:from-saffron-600 hover:to-saffron-700 hover:shadow-md hover:shadow-saffron-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2"
           >
-            <span>{p.ctaText?.trim() || t("book.bookNow")}</span>
-            <span
-              aria-hidden="true"
-              className="transition-transform duration-200 group-hover/btn:translate-x-0.5"
-            >
-              →
-            </span>
+            <span>{ctaLabel}</span>
+            <span aria-hidden="true">→</span>
           </button>
         </div>
       </div>
-    </div>
+    </article>
   );
 }

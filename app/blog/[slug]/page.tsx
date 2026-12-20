@@ -28,10 +28,19 @@ import {
 import { getResolvedCatalog } from "@/lib/server-store";
 import { SITE_URL, breadcrumbListLd, blogPostingLd, pujaFaqLd } from "@/lib/seo";
 import { BlogViewTracker } from "@/components/analytics";
+import { isConfiguredImageSource, resolveSafeImageSrc } from "@/lib/image-utils";
 
-export async function generateStaticParams() {
-  const catalog = await getResolvedCatalog();
-  return getAllBlogSlugs(catalog.blogs).map((slug) => ({ slug }));
+export const dynamic = "force-dynamic";
+
+function formatBlogDate(dateStr?: string): string {
+  if (!dateStr) return "Recent Guide";
+  const parsed = new Date(dateStr);
+  if (Number.isNaN(parsed.getTime())) return String(dateStr);
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 export async function generateMetadata({
@@ -52,10 +61,15 @@ export async function generateMetadata({
   }
 
   const isPublished = isPostPublished(post);
-  const articleUrl = post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
+  const articleUrl =
+    post.canonicalUrl && post.canonicalUrl.startsWith("http")
+      ? post.canonicalUrl
+      : `${SITE_URL}/blog/${post.slug}`;
   const metaTitle = post.seoTitle || `${post.title} | TemplePujaSewa Spiritual Blog`;
-  const metaDesc = post.seoDescription || post.excerpt;
-  const bannerImage = post.imageUrl || `${SITE_URL}/hero-ganesha-marble.jpg`;
+  const metaDesc = post.seoDescription || post.excerpt || post.title;
+  const safeImg = resolveSafeImageSrc(post.imageUrl);
+  const bannerImage = safeImg.startsWith("http") ? safeImg : `${SITE_URL}${safeImg}`;
+  const safeTags = Array.isArray(post.tags) ? post.tags : [];
 
   return {
     title: metaTitle,
@@ -72,8 +86,8 @@ export async function generateMetadata({
       type: "article",
       publishedTime: post.publishedAt,
       modifiedTime: post.updatedAt || post.publishedAt,
-      authors: [post.author],
-      tags: post.tags,
+      authors: post.author ? [post.author] : ["TemplePujaSewa Editorial"],
+      tags: safeTags,
       images: [
         {
           url: bannerImage,
@@ -120,7 +134,21 @@ export default async function BlogPostPage({
     notFound();
   }
 
-  const articleUrl = post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
+  const articleUrl =
+    post.canonicalUrl && post.canonicalUrl.startsWith("http")
+      ? post.canonicalUrl
+      : `${SITE_URL}/blog/${post.slug}`;
+
+  const safeHeroImg = resolveSafeImageSrc(post.imageUrl);
+  const safeTags = Array.isArray(post.tags) ? post.tags : [];
+  const safeFaqs = Array.isArray(post.faqs)
+    ? post.faqs.filter((f) => f && f.question && f.answer)
+    : [];
+  const safeSections = Array.isArray(post.content?.sections)
+    ? post.content.sections
+    : [];
+  const introText = post.content?.introduction || post.excerpt || "";
+  const conclusionText = post.content?.conclusion || "";
 
   // JSON-LD structured data for Google Search (BlogPosting, BreadcrumbList, and FAQPage)
   const structuredData: Record<string, unknown>[] = [
@@ -132,8 +160,8 @@ export default async function BlogPostPage({
     ]),
   ];
 
-  if (post.faqs && post.faqs.length > 0) {
-    structuredData.push(pujaFaqLd(post.faqs));
+  if (safeFaqs.length > 0) {
+    structuredData.push(pujaFaqLd(safeFaqs));
   }
 
   const relatedPosts = activeBlogPosts(catalog.blogs)
@@ -205,11 +233,7 @@ export default async function BlogPostPage({
               <span className="text-xs text-ink-soft">•</span>
               <span className="text-xs text-ink-soft flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5 text-saffron-600" />
-                {new Date(post.publishedAt).toLocaleDateString("en-IN", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
+                {formatBlogDate(post.publishedAt)}
               </span>
             </div>
 
@@ -224,8 +248,8 @@ export default async function BlogPostPage({
                   🕉️
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-ink">{post.author}</p>
-                  <p className="text-[11px] text-ink-soft">{post.authorRole}</p>
+                  <p className="text-xs font-bold text-ink">{post.author || "TemplePujaSewa Editorial"}</p>
+                  <p className="text-[11px] text-ink-soft">{post.authorRole || "Vedic Spiritual Desk"}</p>
                 </div>
               </div>
 
@@ -242,10 +266,11 @@ export default async function BlogPostPage({
           {/* Featured Image */}
           <div className="relative mt-6 h-64 sm:h-80 md:h-96 w-full overflow-hidden rounded-3xl border border-saffron-100 shadow-card">
             <Image
-              src={post.imageUrl}
+              src={safeHeroImg}
               alt={post.imageAlt || post.title}
               fill
               priority
+              unoptimized={!isConfiguredImageSource(safeHeroImg)}
               sizes="(max-width: 1024px) 100vw, 896px"
               className="object-cover"
             />
@@ -254,14 +279,16 @@ export default async function BlogPostPage({
           {/* Article Body Content */}
           <div className="mt-8 rounded-3xl border border-saffron-100/90 bg-white p-6 sm:p-10 shadow-soft space-y-8">
             {/* Introduction */}
-            <div className="border-l-4 border-saffron-500 pl-4 py-1 italic bg-saffron-50/40 rounded-r-xl">
-              <p className="text-sm sm:text-base leading-relaxed text-slate-700 font-medium">
-                {post.content.introduction}
-              </p>
-            </div>
+            {introText && (
+              <div className="border-l-4 border-saffron-500 pl-4 py-1 italic bg-saffron-50/40 rounded-r-xl">
+                <p className="text-sm sm:text-base leading-relaxed text-slate-700 font-medium">
+                  {introText}
+                </p>
+              </div>
+            )}
 
             {/* Sections */}
-            {post.content.sections.map((section, idx) => (
+            {safeSections.map((section, idx) => (
               <section key={idx} className="space-y-3.5">
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-ink">
                   {section.heading}
@@ -323,17 +350,19 @@ export default async function BlogPostPage({
             )}
 
             {/* Conclusion */}
-            <section className="space-y-3 pt-4 border-t border-saffron-100">
-              <h3 className="font-display text-lg font-bold text-ink">
-                Summary & Divine Grace
-              </h3>
-              <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
-                {post.content.conclusion}
-              </p>
-            </section>
+            {conclusionText && (
+              <section className="space-y-3 pt-4 border-t border-saffron-100">
+                <h3 className="font-display text-lg font-bold text-ink">
+                  Summary & Divine Grace
+                </h3>
+                <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
+                  {conclusionText}
+                </p>
+              </section>
+            )}
 
             {/* Optional Frequently Asked Questions */}
-            {post.faqs && post.faqs.length > 0 && (
+            {safeFaqs.length > 0 && (
               <section className="space-y-4 pt-6 border-t border-saffron-100">
                 <div className="flex items-center gap-2">
                   <HelpCircle className="h-5 w-5 text-saffron-600" />
@@ -342,7 +371,7 @@ export default async function BlogPostPage({
                   </h3>
                 </div>
                 <div className="space-y-3">
-                  {post.faqs.map((faq, fIdx) => (
+                  {safeFaqs.map((faq, fIdx) => (
                     <details
                       key={fIdx}
                       className="group rounded-2xl border border-saffron-200/80 bg-cream/15 p-4 transition-colors open:bg-saffron-50/40"
@@ -418,17 +447,19 @@ export default async function BlogPostPage({
             )}
 
             {/* Tags */}
-            <div className="pt-2 flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-bold text-ink mr-1">Tags:</span>
-              {post.tags.map((tag) => (
-                <span
-                  key={tag}
-                  className="rounded-lg bg-saffron-50 px-2.5 py-1 text-[11px] font-semibold text-saffron-800 border border-saffron-200/50"
-                >
-                  #{tag}
-                </span>
-              ))}
-            </div>
+            {safeTags.length > 0 && (
+              <div className="pt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-bold text-ink mr-1">Tags:</span>
+                {safeTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-lg bg-saffron-50 px-2.5 py-1 text-[11px] font-semibold text-saffron-800 border border-saffron-200/50"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Related Articles */}
@@ -438,32 +469,36 @@ export default async function BlogPostPage({
                 Related Spiritual Articles
               </h3>
               <div className="grid gap-4 sm:grid-cols-2">
-                {relatedPosts.map((rel) => (
-                  <Link
-                    key={rel.slug}
-                    href={`/blog/${rel.slug}`}
-                    className="group rounded-2xl border border-saffron-100 bg-white p-4 shadow-soft transition-all hover:border-saffron-300 hover:shadow-card flex items-start gap-3.5"
-                  >
-                    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                      <Image
-                        src={rel.imageUrl}
-                        alt={rel.imageAlt || rel.title}
-                        fill
-                        sizes="64px"
-                        className="object-cover group-hover:scale-105 transition-transform"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-saffron-700 uppercase tracking-wide">
-                        {rel.category}
-                      </span>
-                      <h4 className="text-xs font-bold text-ink group-hover:text-saffron-700 line-clamp-2 leading-snug">
-                        {rel.title}
-                      </h4>
-                      <p className="text-[10px] text-ink-soft">{rel.readTime}</p>
-                    </div>
-                  </Link>
-                ))}
+                {relatedPosts.map((rel) => {
+                  const safeRelImg = resolveSafeImageSrc(rel.imageUrl);
+                  return (
+                    <Link
+                      key={rel.slug}
+                      href={`/blog/${rel.slug}`}
+                      className="group rounded-2xl border border-saffron-100 bg-white p-4 shadow-soft transition-all hover:border-saffron-300 hover:shadow-card flex items-start gap-3.5"
+                    >
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                        <Image
+                          src={safeRelImg}
+                          alt={rel.imageAlt || rel.title}
+                          fill
+                          unoptimized={!isConfiguredImageSource(safeRelImg)}
+                          sizes="64px"
+                          className="object-cover group-hover:scale-105 transition-transform"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-bold text-saffron-700 uppercase tracking-wide">
+                          {rel.category}
+                        </span>
+                        <h4 className="text-xs font-bold text-ink group-hover:text-saffron-700 line-clamp-2 leading-snug">
+                          {rel.title}
+                        </h4>
+                        <p className="text-[10px] text-ink-soft">{rel.readTime}</p>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           )}

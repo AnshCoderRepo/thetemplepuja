@@ -9,7 +9,10 @@ import {
 } from "@/lib/blog-data";
 import { defaultTemples as staticTemples, poojas as staticPoojas } from "@/lib/data";
 import { blogPostingLd, breadcrumbListLd, pujaFaqLd, SITE_URL } from "@/lib/seo";
+import { isPreviewableImageUrl, resolveSafeImageSrc } from "@/lib/image-utils";
 import sitemap from "@/app/sitemap";
+import fs from "fs";
+import path from "path";
 
 describe("Blog SEO — Listing & Status Verification", () => {
   it("activeBlogPosts strictly returns only published posts", () => {
@@ -223,5 +226,51 @@ describe("Blog Content Strategy — 12-Article Blueprint Plan", () => {
       expect(tmpl.suggestedSections.length).toBeGreaterThan(0);
       expect(tmpl.suggestedFaqs.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("Blog Dynamic Rendering & Image Safety Regression", () => {
+  it("uses force-dynamic on /blog/[slug] so CMS-pushed articles resolve without rebuild", () => {
+    const pageSrc = fs.readFileSync(
+      path.join(process.cwd(), "app", "blog", "[slug]", "page.tsx"),
+      "utf8"
+    );
+    expect(pageSrc).toContain('export const dynamic = "force-dynamic"');
+    expect(pageSrc).not.toContain("generateStaticParams");
+  });
+
+  it("handles missing optional fields gracefully in blogPostingLd and pujaFaqLd", () => {
+    const minimalPost = {
+      slug: "minimal-post",
+      title: "Minimal Post",
+      excerpt: "Excerpt",
+      category: "Guides",
+      author: "",
+      authorRole: "",
+      publishedAt: "",
+      readTime: "3 min",
+      imageUrl: "",
+      tags: undefined as unknown as string[],
+      content: { introduction: "", sections: [], conclusion: "" },
+    } satisfies BlogPost;
+
+    const ld = blogPostingLd(minimalPost);
+    expect(ld.keywords).toBe("");
+    expect(ld.image).toContain("/hero-ganesha-marble.jpg");
+
+    const faqLd = pujaFaqLd(undefined as unknown as { question: string; answer: string }[]);
+    expect(faqLd.mainEntity).toEqual([]);
+  });
+
+  it("normalizes safe image URLs and avoids partial-path preview requests", () => {
+    expect(resolveSafeImageSrc("")).toBe("/hero-ganesha-marble.jpg");
+    expect(resolveSafeImageSrc("festivals/diwali.jpg")).toBe("/hero-ganesha-marble.jpg");
+    expect(resolveSafeImageSrc("/festivals/diwali.jpg")).toBe("/festivals/diwali.jpg");
+    expect(resolveSafeImageSrc("https://example.com/a.jpg")).toBe("https://example.com/a.jpg");
+
+    expect(isPreviewableImageUrl("/f")).toBe(false);
+    expect(isPreviewableImageUrl("/festivals/diwali.jp")).toBe(false);
+    expect(isPreviewableImageUrl("/festivals/diwali.jpg")).toBe(true);
+    expect(isPreviewableImageUrl("/api/media/3a0d80a2b81e0c61.jpg")).toBe(true);
   });
 });

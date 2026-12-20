@@ -774,13 +774,14 @@ const BLOG_SLUG_ALIASES: Record<string, string> = {
 };
 
 export function isPostPublished(post: BlogPost): boolean {
-  if (!post) return false;
+  if (!post || !post.slug || !post.title) return false;
   // If status is unspecified (e.g. legacy default posts), treat as published.
   if (post.status === undefined || post.status === "published") return true;
   return false;
 }
 
 export function activeBlogPosts(list: BlogPost[] = BLOG_POSTS): BlogPost[] {
+  if (!Array.isArray(list)) return [];
   return list.filter(isPostPublished);
 }
 
@@ -788,7 +789,8 @@ export function getBlogPost(
   slug: string,
   list: BlogPost[] = BLOG_POSTS
 ): BlogPost | undefined {
-  return list.find((p) => p.slug === slug);
+  if (!Array.isArray(list)) return undefined;
+  return list.find((p) => p?.slug === slug);
 }
 
 export function getAllBlogSlugs(list: BlogPost[] = BLOG_POSTS): string[] {
@@ -804,11 +806,11 @@ export function resolveBlogPostBySlug(
   list: BlogPost[] = BLOG_POSTS,
   allowDrafts = false
 ): BlogPost | null {
-  if (!rawSlug) return null;
-  const clean = rawSlug.toLowerCase().trim();
+  if (!rawSlug || !Array.isArray(list)) return null;
+  const clean = String(rawSlug).toLowerCase().trim();
 
   // 1. Direct match
-  const direct = list.find((p) => p.slug.toLowerCase().trim() === clean);
+  const direct = list.find((p) => String(p?.slug || "").toLowerCase().trim() === clean);
   if (direct) {
     if (!allowDrafts && !isPostPublished(direct)) return null;
     return direct;
@@ -817,7 +819,7 @@ export function resolveBlogPostBySlug(
   // 2. Alias match
   const targetSlug = BLOG_SLUG_ALIASES[clean];
   if (targetSlug) {
-    const aliasMatch = list.find((p) => p.slug.toLowerCase().trim() === targetSlug);
+    const aliasMatch = list.find((p) => String(p?.slug || "").toLowerCase().trim() === targetSlug);
     if (aliasMatch) {
       if (!allowDrafts && !isPostPublished(aliasMatch)) return null;
       return aliasMatch;
@@ -826,7 +828,7 @@ export function resolveBlogPostBySlug(
 
   // 3. Normalized slug matching (replacing underscores, trimming trailing slash)
   const normalized = clean.replace(/_/g, "-").replace(/\/$/, "");
-  const normalizedMatch = list.find((p) => p.slug.toLowerCase().trim() === normalized);
+  const normalizedMatch = list.find((p) => String(p?.slug || "").toLowerCase().trim() === normalized);
   if (normalizedMatch) {
     if (!allowDrafts && !isPostPublished(normalizedMatch)) return null;
     return normalizedMatch;

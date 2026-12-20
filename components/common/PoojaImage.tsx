@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import PoojaImageFallback from "./PoojaImageFallback";
 import { isConfiguredImageSource } from "@/lib/image-utils";
+import { cn } from "@/lib/utils";
 
 export interface PoojaImageProps {
   src?: string | null;
@@ -14,6 +15,7 @@ export interface PoojaImageProps {
   showBrandText?: boolean;
   onClick?: () => void;
   priority?: boolean;
+  fit?: "contain" | "cover";
   onAspectRatioChange?: (ratio: number) => void;
 }
 
@@ -26,6 +28,7 @@ export default function PoojaImage({
   showBrandText = true,
   onClick,
   priority = false,
+  fit = "contain",
   onAspectRatioChange,
 }: PoojaImageProps) {
   const cleanSrc = typeof src === "string" ? src.trim() : "";
@@ -76,17 +79,21 @@ export default function PoojaImage({
       onClick={onClick}
       className={`relative h-full w-full overflow-hidden bg-slate-950 flex items-center justify-center ${className}`}
     >
-      {/* Clean ambient backdrop for uncropped aspect ratio */}
-      <div className="absolute inset-0 bg-radial from-slate-900/80 to-slate-950 pointer-events-none" />
+      {fit === "contain" && (
+        <div className="absolute inset-0 bg-radial from-slate-900/80 to-slate-950 pointer-events-none" />
+      )}
 
-      {/* Uncropped foreground image preserving 100% of the original aspect ratio */}
       <Image
         src={currentSrc}
         alt={alt}
         fill
         priority={priority}
-        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-        className={`relative z-0 object-contain transition-transform duration-300 ${imgClassName}`}
+        sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
+        className={cn(
+          "relative z-0 transition-transform duration-300",
+          fit === "cover" ? "object-cover" : "object-contain",
+          imgClassName
+        )}
         onLoad={handleImageLoad}
         onError={handleImageError}
         unoptimized={!isConfiguredImageSource(currentSrc)}

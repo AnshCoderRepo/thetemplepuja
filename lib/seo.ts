@@ -131,10 +131,13 @@ export function serviceLd(pooja: Pooja, canonicalUrl?: string) {
 
 /** FAQPage schema for individual puja page frequently-asked questions. */
 export function pujaFaqLd(faqs: { question: string; answer: string }[]) {
+  const safeFaqs = Array.isArray(faqs)
+    ? faqs.filter((f) => f && f.question && f.answer)
+    : [];
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: faqs.map((f) => ({
+    mainEntity: safeFaqs.map((f) => ({
       "@type": "Question",
       name: f.question,
       acceptedAnswer: {
@@ -194,18 +197,20 @@ export function breadcrumbListLd(items: { name: string; url: string }[]) {
 /** BlogPosting schema for individual article pages */
 export function blogPostingLd(post: BlogPost, canonicalUrl?: string) {
   const url = canonicalUrl || post.canonicalUrl || `${SITE_URL}/blog/${post.slug}`;
+  const safeTags = Array.isArray(post.tags) ? post.tags : [];
+  const safeDate = post.publishedAt || new Date().toISOString().split("T")[0];
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: post.title,
-    description: post.seoDescription || post.excerpt,
-    image: post.imageUrl,
-    datePublished: post.publishedAt,
-    dateModified: post.updatedAt || post.publishedAt,
+    description: post.seoDescription || post.excerpt || post.title,
+    image: post.imageUrl || `${SITE_URL}/hero-ganesha-marble.jpg`,
+    datePublished: safeDate,
+    dateModified: post.updatedAt || safeDate,
     author: {
       "@type": "Person",
-      name: post.author,
-      jobTitle: post.authorRole,
+      name: post.author || "TemplePujaSewa Editorial",
+      jobTitle: post.authorRole || "Vedic Spiritual Desk",
     },
     publisher: {
       "@type": "Organization",
@@ -220,7 +225,7 @@ export function blogPostingLd(post: BlogPost, canonicalUrl?: string) {
       "@type": "WebPage",
       "@id": url,
     },
-    keywords: post.tags.join(", "),
+    keywords: safeTags.join(", "),
   };
 }
 

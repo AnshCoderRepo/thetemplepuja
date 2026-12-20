@@ -225,7 +225,7 @@ export default function PoojaCatalog({
         </>
       ) : (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mx-auto grid max-w-5xl gap-6 grid-cols-1 md:grid-cols-2">
             {displayedPoojas.map((pooja, index) => (
               <Reveal
                 key={pooja.slug}

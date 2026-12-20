@@ -322,9 +322,17 @@ export async function POST(req: NextRequest) {
   }
 
   if (Object.keys(overrides).length > 0) {
-    await saveCatalogOverrides(
-      overrides as Parameters<typeof saveCatalogOverrides>[0]
-    );
+    try {
+      await saveCatalogOverrides(
+        overrides as Parameters<typeof saveCatalogOverrides>[0]
+      );
+    } catch (err) {
+      console.error("[api/catalog] Failed to save catalog overrides:", err);
+      return NextResponse.json(
+        { ok: false, error: "Failed to persist catalog changes to storage." },
+        { status: 500 }
+      );
+    }
   }
 
   // Clear in-memory catalog cache so new changes take effect immediately
@@ -336,6 +344,7 @@ export async function POST(req: NextRequest) {
     revalidatePath("/book");
     revalidatePath("/book/[service]", "page");
     revalidatePath("/blog");
+    revalidatePath("/blog/[slug]", "page");
     revalidatePath("/temples");
     revalidatePath("/temples/[slug]", "page");
   } catch {

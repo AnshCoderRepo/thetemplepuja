@@ -32,6 +32,15 @@ const nextConfig = {
         ? { exclude: ["error", "warn"] }
         : false,
   },
+  // Serve /icon.png for legacy /favicon.ico browser requests (avoids 404s)
+  async rewrites() {
+    return [
+      {
+        source: "/favicon.ico",
+        destination: "/icon.png",
+      },
+    ];
+  },
   // Permanent 301 redirects for legacy, alias, and redirected routes
   async redirects() {
     return [

@@ -19,6 +19,8 @@ import {
 import type { Pooja } from "@/lib/data";
 import { isPoojaActive, getPoojaBannerImage } from "@/lib/data";
 import { PoojaImage } from "@/components/common";
+import { useDebounce } from "@/hooks/useDebounce";
+import { isPreviewableImageUrl } from "@/lib/image-utils";
 
 interface ServiceCardEditModalProps {
   isOpen: boolean;
@@ -54,6 +56,7 @@ export default function ServiceCardEditModal({
   const [uploadingImage, setUploadingImage] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+  const debouncedImageUrl = useDebounce(imageUrl, 450);
 
   // Load selected card's data when modal opens or selected pooja changes
   useEffect(() => {
@@ -388,7 +391,12 @@ export default function ServiceCardEditModal({
               {/* Image Preview Box */}
               <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-saffron-200 bg-slate-900 flex items-center justify-center">
                 {(() => {
-                  const effectiveBanner = imageUrl?.trim() || (pooja ? getPoojaBannerImage(pooja) : "");
+                  const trimmedPreview = debouncedImageUrl.trim();
+                  const effectiveBanner = isPreviewableImageUrl(trimmedPreview)
+                    ? trimmedPreview
+                    : pooja
+                    ? getPoojaBannerImage(pooja)
+                    : "";
                   return effectiveBanner ? (
                     <>
                       <PoojaImage src={effectiveBanner} alt={title || "Banner Preview"} fallbackSize="md" />
