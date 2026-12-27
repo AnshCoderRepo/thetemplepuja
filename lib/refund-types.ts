@@ -34,7 +34,7 @@ export interface RefundRequest {
   customerPhone: string;
   customerEmail?: string;
   poojaTitle: string;
-  paymentMethod: "razorpay" | "upi_qr" | "simulated";
+  paymentMethod: "razorpay" | "upi_qr" | "wallet" | "simulated";
   paymentReference?: string; // razorpayPaymentId, upiTransactionId, etc.
   originalAmount: number;
   currency: string;

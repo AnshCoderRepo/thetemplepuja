@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rescheduleUserBooking } from "@/lib/server-store";
+import { rescheduleUserBooking, verifyDevoteeSessionToken } from "@/lib/server-store";
 import { broadcastRealtime } from "@/lib/realtime";
 
 export async function POST(req: NextRequest) {
@@ -10,8 +10,15 @@ export async function POST(req: NextRequest) {
     time?: unknown;
     dateISO?: unknown;
   };
+  const cookieToken = req.cookies.get("devotee_session")?.value;
+  const authHeader = req.headers.get("authorization") || "";
+  const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const sessionSubject = verifyDevoteeSessionToken(cookieToken || bearerToken || "");
+  const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const identifier = rawPhone || sessionSubject || "";
+
   if (
-    typeof body.phone !== "string" ||
+    !identifier ||
     typeof body.bookingId !== "string" ||
     typeof body.date !== "string" ||
     typeof body.time !== "string"
@@ -21,7 +28,7 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const res = await rescheduleUserBooking(body.phone, body.bookingId, {
+  const res = await rescheduleUserBooking(identifier, body.bookingId, {
     date: body.date,
     time: body.time,
     dateISO: typeof body.dateISO === "string" ? body.dateISO : undefined,
@@ -33,7 +40,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  broadcastRealtime({ type: "devotee_updated", target: String(body.phone) });
+  broadcastRealtime({ type: "devotee_updated", target: String(res.user?.phone || res.user?.id || identifier) });
   broadcastRealtime({ type: "catalog_updated", section: "events" });
 
   return NextResponse.json({ ok: true, user: res.user });

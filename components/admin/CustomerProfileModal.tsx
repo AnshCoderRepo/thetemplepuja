@@ -41,11 +41,17 @@ import {
 } from "lucide-react";
 import type { BookingRecord, CustomerMediaRecord, UserProfile } from "@/lib/storage";
 import { formatINR } from "@/lib/format";
-import { addCustomerMediaRemote, deleteCustomerMediaRemote, updateCustomerProfileRemote } from "@/lib/api";
+import {
+  addCustomerMediaRemote,
+  creditCustomerWalletRemote,
+  deleteCustomerMediaRemote,
+  updateCustomerProfileRemote,
+} from "@/lib/api";
 
 export type ProfileTab =
   | "overview"
   | "edit"
+  | "wallet"
   | "bookings"
   | "orders"
   | "pujas"
@@ -151,6 +157,17 @@ export default function CustomerProfileModal({
   const [newPassword, setNewPassword] = useState("");
   const [resetMsg, setResetMsg] = useState("");
   const [resetErr, setResetErr] = useState("");
+
+  // Wallet credit state
+  const [walletAmount, setWalletAmount] = useState("251");
+  const [walletNote, setWalletNote] = useState("");
+  const [walletSaving, setWalletSaving] = useState(false);
+  const [walletMsg, setWalletMsg] = useState("");
+  const [walletErr, setWalletErr] = useState("");
+  const [walletWaUrl, setWalletWaUrl] = useState("");
+
+  const walletBalance = typeof user.walletBalance === "number" ? user.walletBalance : 0;
+  const walletTransactions = user.walletTransactions || [];
 
   const bookings = user.bookings || [];
   const confirmedBookings = bookings.filter(
@@ -320,9 +337,63 @@ export default function CustomerProfileModal({
     }
   };
 
+  const handleAddWalletBalance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setWalletMsg("");
+    setWalletErr("");
+    setWalletWaUrl("");
+
+    const amt = Number(walletAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setWalletErr("Please enter a valid positive amount in ₹.");
+      return;
+    }
+
+    setWalletSaving(true);
+    const res = await creditCustomerWalletRemote(
+      user.id,
+      amt,
+      walletNote.trim() || undefined,
+      token
+    );
+    setWalletSaving(false);
+
+    if (res.ok && res.user) {
+      onUserUpdated(res.user);
+      const waSent = res.notification?.whatsappSent;
+      const emSent = res.notification?.emailSent;
+      const statusParts: string[] = [];
+      if (waSent) statusParts.push("WhatsApp sent");
+      if (emSent) statusParts.push("Email sent");
+      const statusSuffix =
+        statusParts.length > 0
+          ? ` (${statusParts.join(" & ")})`
+          : " (User notification queued; use WhatsApp button below if needed)";
+      setWalletMsg(
+        `Added ${formatINR(amt)} to ${res.user.name}'s wallet. New balance: ${formatINR(
+          res.user.walletBalance ?? 0
+        )}${statusSuffix}.`
+      );
+      if (res.notification?.messageText && user.phone) {
+        const cleanDigits = user.phone.replace(/\D/g, "").slice(-10);
+        if (cleanDigits.length === 10) {
+          setWalletWaUrl(
+            `https://wa.me/91${cleanDigits}?text=${encodeURIComponent(
+              res.notification.messageText
+            )}`
+          );
+        }
+      }
+      setWalletNote("");
+    } else {
+      setWalletErr(res.error || "Failed to add wallet balance.");
+    }
+  };
+
   const tabs: { id: ProfileTab; label: string; icon: typeof User; count?: number }[] = [
     { id: "overview", label: "Overview", icon: User },
     { id: "edit", label: "Edit Devotee", icon: Edit3 },
+    { id: "wallet", label: "Wallet", icon: Wallet, count: walletTransactions.length || undefined },
     { id: "bookings", label: "Bookings", icon: Calendar, count: bookings.length },
     { id: "orders", label: "Orders & Sevas", icon: ShoppingBag, count: bookings.length },
     { id: "pujas", label: "Purchased Pujas", icon: Flame, count: Object.keys(purchasedPujas).length },
@@ -384,7 +455,7 @@ export default function CustomerProfileModal({
           </div>
 
           {/* Quick Metrics Banner */}
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-2xl bg-black/20 backdrop-blur-xs p-3 text-xs border border-white/10">
+          <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2 rounded-2xl bg-black/20 backdrop-blur-xs p-3 text-xs border border-white/10">
             <div>
               <span className="text-[10px] text-amber-200 uppercase font-semibold block">Total Sevas</span>
               <p className="font-bold text-base text-white">{bookings.length}</p>
@@ -392,6 +463,10 @@ export default function CustomerProfileModal({
             <div>
               <span className="text-[10px] text-amber-200 uppercase font-semibold block">Total Spent</span>
               <p className="font-bold text-base text-white">{formatINR(totalSpent)}</p>
+            </div>
+            <div>
+              <span className="text-[10px] text-amber-200 uppercase font-semibold block">Wallet Balance</span>
+              <p className="font-bold text-base text-emerald-300">{formatINR(walletBalance)}</p>
             </div>
             <div>
               <span className="text-[10px] text-amber-200 uppercase font-semibold block">Chadhavas</span>
@@ -629,6 +704,163 @@ export default function CustomerProfileModal({
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          )}
+
+          {/* ── TAB: WALLET BALANCE MANAGEMENT ── */}
+          {activeTab === "wallet" && (
+            <div className="space-y-4">
+              <div className="rounded-3xl border border-saffron-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-saffron-100 pb-4">
+                  <div>
+                    <h4 className="font-display text-base font-bold text-ink flex items-center gap-2">
+                      <Wallet className="h-4 w-4 text-saffron-600" />
+                      Devotee Wallet Balance
+                    </h4>
+                    <p className="text-xs text-ink-soft mt-0.5">
+                      Add balance to {user.name}&apos;s profile wallet. A notification message is automatically triggered to the devotee.
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block">
+                      Current Balance
+                    </span>
+                    <span className="font-display text-xl font-extrabold text-emerald-800">
+                      {formatINR(walletBalance)}
+                    </span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleAddWalletBalance} className="space-y-4 text-xs">
+                  <div>
+                    <label className="block font-bold text-ink mb-1.5">
+                      Quick Select Amount (₹)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {[101, 251, 501, 1100, 2100].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setWalletAmount(String(preset))}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
+                            walletAmount === String(preset)
+                              ? "border-saffron-600 bg-saffron-600 text-white"
+                              : "border-saffron-200 bg-saffron-50/70 text-saffron-900 hover:bg-saffron-100"
+                          }`}
+                        >
+                          +{formatINR(preset)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block font-bold text-ink mb-1">
+                        Amount to Add (₹) <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000000}
+                        step="1"
+                        required
+                        value={walletAmount}
+                        onChange={(e) => setWalletAmount(e.target.value)}
+                        placeholder="e.g. 501"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-saffron-200 bg-cream/30 text-ink font-bold focus:border-saffron-500 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-ink mb-1">
+                        Message / Reason for User
+                      </label>
+                      <input
+                        type="text"
+                        value={walletNote}
+                        onChange={(e) => setWalletNote(e.target.value)}
+                        placeholder="e.g. Seva cashback / Blessing credit"
+                        maxLength={240}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-saffron-200 bg-cream/30 text-ink focus:border-saffron-500 focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {walletErr && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600">
+                      ⚠️ {walletErr}
+                    </div>
+                  )}
+
+                  {walletMsg && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800 space-y-2">
+                      <div>✅ {walletMsg}</div>
+                      {walletWaUrl && (
+                        <a
+                          href={walletWaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-[11px] font-bold text-white hover:brightness-105 transition-all"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Send WhatsApp Message to {user.name}
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex justify-end pt-2 border-t border-saffron-100">
+                    <button
+                      type="submit"
+                      disabled={walletSaving}
+                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-5 py-2.5 text-xs font-bold text-white shadow-soft hover:from-saffron-600 hover:to-saffron-700 transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      <Plus className="h-4 w-4" />
+                      {walletSaving ? "Adding Balance..." : "Add Balance & Notify User"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* Wallet History */}
+              <div className="rounded-2xl border border-saffron-100 bg-white p-4 sm:p-5 space-y-3 shadow-2xs text-xs">
+                <h5 className="font-bold text-ink text-sm flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-saffron-600" />
+                  Wallet Transaction History ({walletTransactions.length})
+                </h5>
+                {walletTransactions.length === 0 ? (
+                  <p className="text-ink-soft py-3 text-center">
+                    No wallet credits yet for this devotee.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-saffron-50">
+                    {walletTransactions.map((tx) => (
+                      <div
+                        key={tx.id}
+                        className="py-2.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-ink truncate">
+                            {tx.note || "Wallet Credit"}
+                          </p>
+                          <p className="text-[11px] text-ink-soft">
+                            {formatDate(tx.createdAt)} · Ref: {tx.id}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-extrabold text-emerald-700">
+                            +{formatINR(tx.amount)}
+                          </p>
+                          <p className="text-[10px] text-ink-soft">
+                            Bal: {formatINR(tx.balanceAfter)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

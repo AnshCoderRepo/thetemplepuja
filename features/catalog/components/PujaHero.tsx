@@ -17,7 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { useBookingModal, useI18n } from "@/components/providers";
-import { ImagePreviewModal, LanguageToggle, PoojaImage } from "@/components/common";
+import { ImagePreviewModal, PoojaImage } from "@/components/common";
 import {
   type Pooja,
   type Temple,
@@ -87,7 +87,7 @@ export default function PujaHero({ pooja, content, temple }: PujaHeroProps) {
       <div className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-saffron-300/15 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-amber-400/15 blur-3xl" />
 
-      {/* Top Breadcrumb & Language Switcher */}
+      {/* Top Breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-soft pb-6 border-b border-saffron-100/80">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 flex-wrap">
           <Link href="/" className="hover:text-saffron-700 transition-colors font-medium">
@@ -100,7 +100,6 @@ export default function PujaHero({ pooja, content, temple }: PujaHeroProps) {
           <ChevronRight className="h-3 w-3 text-slate-400 shrink-0" />
           <span className="font-bold text-ink truncate max-w-xs">{locTitle}</span>
         </nav>
-        <LanguageToggle />
       </div>
 
       {/* Main Grid: Left Banner & Right Details */}
@@ -307,13 +306,13 @@ export default function PujaHero({ pooja, content, temple }: PujaHeroProps) {
                 <button
                   type="button"
                   onClick={handleBookNow}
-                  className="btn-primary text-sm sm:text-base font-bold py-3.5 px-7 shadow-md hover:shadow-lg transition-all text-center"
+                  className="btn-primary text-xs sm:text-base font-bold !py-3 !px-5 sm:!py-3.5 sm:!px-7 whitespace-nowrap shadow-md hover:shadow-lg transition-all text-center"
                 >
                   {pooja.ctaText || "Book Puja Now"}
                 </button>
                 <a
                   href="#packages"
-                  className="btn-ghost text-xs sm:text-sm font-bold py-3 px-4 text-center border border-saffron-300 hover:bg-saffron-100/50 rounded-xl transition-all"
+                  className="btn-ghost text-xs sm:text-sm font-bold py-2.5 px-4 whitespace-nowrap text-center border border-saffron-300 hover:bg-saffron-100/50 rounded-xl transition-all"
                 >
                   View Packages
                 </a>

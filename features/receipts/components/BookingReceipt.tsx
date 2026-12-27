@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import { saveBookingReview, type BookingRecord } from "@/lib/storage";
 import { formatINR } from "@/lib/format";
+import { SITE_CONFIG, isHiddenPhoneNumber } from "@/lib/config";
+import { getCatalogSiteContent } from "@/lib/catalog";
 import type { BookingHolder } from "../types/receipt.types";
 
 interface BookingReceiptProps {
@@ -55,6 +57,29 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
   const paymentId = booking.upiTransactionId
     ? `UTR-${booking.upiTransactionId}`
     : booking.razorpayPaymentId || "PAY-VERIFIED-SEVA";
+
+  const rawBookingPhone = (booking.contactPhone || holder.phone || "").trim();
+  const cleanBookingPhone = rawBookingPhone.replace(/\D/g, "").slice(-10);
+  const displayBookingPhone = cleanBookingPhone
+    ? `+91 ${cleanBookingPhone}`
+    : rawBookingPhone
+    ? rawBookingPhone
+    : "Not Provided";
+
+  const siteFooter = getCatalogSiteContent()?.footer;
+  const cmsPhone =
+    siteFooter?.phone &&
+    !siteFooter.phone.includes("9988776655") &&
+    !siteFooter.phone.includes("998877") &&
+    !isHiddenPhoneNumber(siteFooter.phone)
+      ? siteFooter.phone.trim()
+      : "";
+  const helplineDisplay =
+    cmsPhone ||
+    SITE_CONFIG.contact.phoneDisplay ||
+    (SITE_CONFIG.contact.phoneRaw ? `+91 ${SITE_CONFIG.contact.phoneRaw}` : "");
+  const helplineDigits = helplineDisplay.replace(/[^\d+]/g, "");
+  const supportEmail = siteFooter?.email || SITE_CONFIG.contact.email;
 
   const copyText = async (text: string, isRcpt = false) => {
     try {
@@ -115,31 +140,31 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
       className="mx-auto max-w-2xl overflow-hidden rounded-3xl border border-saffron-100 bg-white shadow-card print:border-none print:shadow-none"
     >
       {/* Receipt header */}
-      <div className="relative bg-gradient-to-br from-saffron-500 to-maroon-600 px-8 py-8 text-center text-white print:bg-white print:text-ink print:border-b-2 print:border-saffron-600">
+      <div className="relative bg-gradient-to-br from-saffron-500 to-maroon-600 px-5 py-5 sm:px-6 sm:py-5 text-center text-white print:bg-white print:text-ink print:border-b print:border-saffron-500 print:px-4 print:py-2.5">
         <div className="absolute inset-0 opacity-15 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:16px_16px] print:hidden" />
-        <span className="relative inline-flex h-16 w-auto sm:h-20 md:h-22 items-center justify-center rounded-2xl bg-white px-4 py-2 shadow-card shrink-0">
-          <Image
-            src="/logo.png"
-            alt="templepujasewa"
-            width={180}
-            height={60}
-            priority
-            className="h-full w-auto object-contain"
-          />
-        </span>
-        <h2 className="relative mt-3 font-display text-2xl font-bold print:text-black">
-          Official Pooja Booking Receipt
-        </h2>
-        <p className="relative mt-0.5 text-xs text-amber-100/90 print:text-ink-soft">
-          templepujasewa · Verified Spiritual Platform
-        </p>
-
-
-        <div className="relative mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-col items-center print:flex-row print:justify-between print:text-left gap-2">
+          <span className="relative inline-flex h-11 sm:h-12 print:h-9 w-auto items-center justify-center rounded-xl bg-white px-3 py-1.5 shadow-card shrink-0">
+            <Image
+              src="/logo.png"
+              alt="templepujasewa"
+              width={160}
+              height={52}
+              priority
+              className="h-full w-auto object-contain"
+            />
+          </span>
+          <div>
+            <h2 className="relative font-display text-lg sm:text-xl print:text-base font-bold print:text-black">
+              Official Pooja Booking Receipt
+            </h2>
+            <p className="relative text-[11px] text-amber-100/90 print:text-ink-soft">
+              templepujasewa · Verified Spiritual Platform
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => copyText(receiptNumber, true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-1.5 font-mono text-xs font-bold tracking-wider backdrop-blur transition-colors hover:bg-white/25 print:bg-slate-100 print:text-black"
+            className="relative inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-bold tracking-wider backdrop-blur transition-colors hover:bg-white/25 print:bg-slate-100 print:text-black"
             aria-label="Copy receipt number"
           >
             {receiptNumber}
@@ -152,12 +177,12 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
         </div>
       </div>
 
-      <div className="px-6 py-6 sm:px-8 sm:py-8 space-y-6">
+      <div className="px-4 py-4 sm:px-6 sm:py-5 space-y-3.5 print:p-3 print:space-y-2">
         {/* Transaction Metadata Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-2xl border border-saffron-100 bg-cream/40 p-4 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-2.5 rounded-2xl border border-saffron-100 bg-cream/40 p-3 print:p-2 print:rounded-lg text-xs">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-ink-soft block">
-              Booking ID
+              Booking No. / ID
             </span>
             <span className="font-mono font-bold text-ink">{booking.bookingId}</span>
           </div>
@@ -190,12 +215,12 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
         </div>
 
         {/* Status + Pooja Details */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-saffron-100 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-saffron-100 pb-3 print:pb-2">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-saffron-700 block">
               Sacred Ceremony
             </span>
-            <h3 className="font-display text-xl font-bold text-ink">
+            <h3 className="font-display text-base sm:text-lg print:text-sm font-bold text-ink">
               🪔 {booking.poojaTitle}
             </h3>
             <p className="mt-0.5 text-xs text-ink-soft">
@@ -212,24 +237,24 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
         </div>
 
         {booking.reason && (
-          <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-800 border border-amber-200">
+          <p className="rounded-xl bg-amber-50 px-3.5 py-2 text-xs leading-relaxed text-amber-800 border border-amber-200 print:py-1.5 print:rounded-lg">
             <strong>Intention (Sankalp):</strong> {booking.reason}
           </p>
         )}
 
         {/* Devotee / Holder Information */}
-        <div className="rounded-2xl border border-saffron-100 bg-white p-5 shadow-2xs">
+        <div className="rounded-2xl border border-saffron-100 bg-white p-3.5 sm:p-4 shadow-2xs print:p-2.5 print:rounded-lg">
           <p className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">
             Devotee Details (Sankalp Patra)
           </p>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2 text-xs">
+          <dl className="mt-2 grid gap-2 sm:grid-cols-2 print:grid-cols-2 text-xs">
             <div>
               <dt className="text-ink-soft font-medium">Devotee Name</dt>
               <dd className="font-bold text-ink text-sm mt-0.5">{holder.name}</dd>
             </div>
             <div>
-              <dt className="text-ink-soft font-medium">Registered Phone</dt>
-              <dd className="font-semibold text-ink mt-0.5">+91 {holder.phone}</dd>
+              <dt className="text-ink-soft font-medium">Booking Phone Number</dt>
+              <dd className="font-semibold text-ink mt-0.5">{displayBookingPhone}</dd>
             </div>
             <div>
               <dt className="text-ink-soft font-medium">Primary Gotra</dt>
@@ -302,7 +327,7 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
           );
 
           return (
-            <div className="rounded-2xl border border-saffron-100 bg-cream/30 p-5 space-y-3 text-xs">
+            <div className="rounded-2xl border border-saffron-100 bg-cream/30 p-3.5 sm:p-4 space-y-2 text-xs print:p-2.5 print:rounded-lg">
               {chadhavaList.length > 0 && (
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-saffron-800 flex items-center gap-1">
@@ -356,7 +381,7 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
 
         {/* Sacred Puja Video Recording (if available) */}
         {booking.videos && booking.videos.length > 0 && (
-          <div className="rounded-2xl border border-saffron-200 bg-gradient-to-r from-saffron-50 via-amber-50 to-saffron-50 p-5 space-y-3">
+          <div className="no-print rounded-2xl border border-saffron-200 bg-gradient-to-r from-saffron-50 via-amber-50 to-saffron-50 p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-saffron-900 flex items-center gap-1.5">
                 <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-saffron-500 text-white shadow-xs">
@@ -400,11 +425,11 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
         )}
 
         {/* Financial Breakdown Table */}
-        <div className="rounded-2xl border border-saffron-100 bg-cream/70 p-5">
+        <div className="rounded-2xl border border-saffron-100 bg-cream/70 p-3.5 sm:p-4 print:p-2.5 print:rounded-lg">
           <p className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">
             Payment & Financial Statement
           </p>
-          <dl className="mt-3 space-y-2 text-xs sm:text-sm">
+          <dl className="mt-2 space-y-1.5 text-xs">
             <div className="flex justify-between text-ink-soft">
               <dt>Pooja Base Seva</dt>
               <dd className="font-medium text-ink">
@@ -436,15 +461,15 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
               </div>
             )}
 
-            <div className="flex items-center justify-between border-t border-saffron-200 pt-3">
-              <dt className="font-bold text-ink text-sm">TOTAL AMOUNT PAID</dt>
-              <dd className="font-display text-xl font-bold text-saffron-700">
+            <div className="flex items-center justify-between border-t border-saffron-200 pt-2">
+              <dt className="font-bold text-ink text-xs sm:text-sm">TOTAL AMOUNT PAID</dt>
+              <dd className="font-display text-lg print:text-base font-bold text-saffron-700">
                 {formatINR(booking.amount)}
               </dd>
             </div>
           </dl>
 
-          <div className="mt-4 pt-3 border-t border-dashed border-saffron-200 flex flex-wrap items-center justify-between text-[11px] text-ink-soft">
+          <div className="mt-2.5 pt-2 border-t border-dashed border-saffron-200 flex flex-wrap items-center justify-between text-[11px] text-ink-soft">
             <span>Transaction Ref: <code className="font-mono font-semibold">{paymentId}</code></span>
             <span>
               Mode:{" "}
@@ -458,9 +483,39 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
         </div>
 
         {/* Official Footer */}
-        <div className="text-center pt-2 text-[11px] text-ink-soft space-y-1">
-          <p className="font-semibold text-ink">Thank you for booking your sacred seva with templepujasewa.</p>
-          <p className="text-ink-soft/70">This is an authentic, computer-generated official receipt. No physical signature required.</p>
+        <div className="border-t border-saffron-100 pt-2.5 text-center text-[10px] text-ink-soft space-y-1">
+          <p className="font-semibold text-ink">
+            Thank you for booking your sacred seva with templepujasewa.
+          </p>
+          {(helplineDisplay || supportEmail) && (
+            <p className="text-ink-soft font-medium flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+              {helplineDisplay && (
+                <span>
+                  Customer Care:{" "}
+                  <a
+                    href={`tel:${helplineDigits || helplineDisplay}`}
+                    className="font-bold text-ink underline-offset-2 hover:underline print:no-underline"
+                  >
+                    {helplineDisplay}
+                  </a>
+                </span>
+              )}
+              {supportEmail && (
+                <span>
+                  Email:{" "}
+                  <a
+                    href={`mailto:${supportEmail}`}
+                    className="font-semibold text-ink underline-offset-2 hover:underline print:no-underline"
+                  >
+                    {supportEmail}
+                  </a>
+                </span>
+              )}
+            </p>
+          )}
+          <p className="text-ink-soft/70">
+            This is an authentic, computer-generated official receipt. No physical signature required.
+          </p>
         </div>
 
 
@@ -621,7 +676,13 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
           </button>
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
-              href={`/profile?phone=${encodeURIComponent(holder.phone)}`}
+              href={
+                holder.phone
+                  ? `/profile?phone=${encodeURIComponent(holder.phone)}`
+                  : cleanBookingPhone
+                  ? `/profile?phone=${encodeURIComponent(cleanBookingPhone)}`
+                  : "/profile"
+              }
               className="btn-outline !flex-1"
             >
               <UserRound className="h-4 w-4" />

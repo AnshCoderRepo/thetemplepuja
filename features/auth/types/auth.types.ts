@@ -13,6 +13,7 @@ export interface DevoteeLoginResponse {
   ok: boolean;
   error?: string;
   requireActivation?: boolean;
+  isNewUser?: boolean;
   phone?: string;
   token?: string;
   user?: any;

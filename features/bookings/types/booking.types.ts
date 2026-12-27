@@ -49,6 +49,8 @@ export interface ConfirmedBooking {
   subtotal?: number;
   addonTotal?: number;
   discount: number;
+  walletUsed?: number;
+  cashbackEarned?: number;
   coupon: AppliedCoupon | null;
   addons?: BookingAddonItem[];
   date: string;

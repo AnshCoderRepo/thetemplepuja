@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import {
   Phone,
   Mail,
@@ -10,6 +11,8 @@ import {
 import { SITE_CONFIG, getWhatsAppUrl } from "@/lib/config";
 import { trackContact } from "@/lib/meta-pixel";
 import { useBookingModal } from "@/components/providers";
+import { shouldRenderPublicHeader } from "@/lib/public-header";
+import AIGuide from "./AIGuide";
 
 function WhatsAppIcon({ className = "h-8 w-8" }: { className?: string }) {
   return (
@@ -24,17 +27,23 @@ function WhatsAppIcon({ className = "h-8 w-8" }: { className?: string }) {
 }
 
 export default function FloatingWhatsApp() {
+  const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [hasStickyBottomBar, setHasStickyBottomBar] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { isOpen: isBookingModalOpen } = useBookingModal();
+  const showAiGuide = shouldRenderPublicHeader(pathname);
 
   useEffect(() => {
     setMounted(true);
 
     const handleOpenWidget = () => {
       setIsOpen(true);
+    };
+
+    const handleCloseWidget = () => {
+      setIsOpen(false);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -44,28 +53,38 @@ export default function FloatingWhatsApp() {
     };
 
     window.addEventListener("open-chat-widget", handleOpenWidget);
+    window.addEventListener("close-chat-widget", handleCloseWidget);
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       window.removeEventListener("open-chat-widget", handleOpenWidget);
+      window.removeEventListener("close-chat-widget", handleCloseWidget);
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
 
-  // Monitor for sticky booking bar to dynamically float above it and prevent Book button collision
+  // Monitor for sticky booking bar or mobile sticky footer to dynamically float above it
   useEffect(() => {
     const checkStickyBar = () => {
       const stickyBar = document.getElementById("book-now-sticky-bar");
-      if (stickyBar) {
-        const isHidden =
-          stickyBar.getAttribute("aria-hidden") === "true" ||
-          stickyBar.classList.contains("translate-y-full") ||
-          stickyBar.classList.contains("pointer-events-none") ||
-          stickyBar.classList.contains("opacity-0");
-        setHasStickyBottomBar(!isHidden);
-      } else {
-        setHasStickyBottomBar(false);
-      }
+      const mobileFooter = document.getElementById("mobile-sticky-footer");
+
+      const isStickyBarVisible = Boolean(
+        stickyBar &&
+          stickyBar.getAttribute("aria-hidden") !== "true" &&
+          !stickyBar.classList.contains("translate-y-full") &&
+          !stickyBar.classList.contains("pointer-events-none") &&
+          !stickyBar.classList.contains("opacity-0")
+      );
+
+      const isMobileFooterVisible = Boolean(
+        mobileFooter &&
+          window.innerWidth < 768 &&
+          mobileFooter.getAttribute("aria-hidden") !== "true" &&
+          !mobileFooter.classList.contains("translate-y-full")
+      );
+
+      setHasStickyBottomBar(isStickyBarVisible || isMobileFooterVisible);
     };
 
     checkStickyBar();
@@ -182,37 +201,50 @@ export default function FloatingWhatsApp() {
         </div>
       </div>
 
-      {/* ─── Single Floating Main Trigger Icon ─── */}
-      <button
-        type="button"
-        id="floating-support-btn"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-expanded={isOpen}
-        aria-label={isOpen ? "Close Support Menu" : "Contact Devotee Support"}
-        title={isOpen ? "Close Support" : "Devotee Support"}
-        className={`relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full text-white shadow-xl transition-all duration-300 focus:outline-none focus-visible:ring-4 active:scale-95 border-2 border-white/40 pointer-events-auto cursor-pointer touch-manipulation ${
-          isOpen
-            ? "bg-maroon-900 hover:bg-maroon-800 shadow-maroon-900/50 rotate-90"
-            : "bg-gradient-to-tr from-[#128C7E] via-[#25D366] to-[#128C7E] shadow-[#25D366]/40 hover:scale-105 hover:shadow-[#25D366]/60 focus-visible:ring-[#25D366]"
-        }`}
-      >
-        {/* Glowing pulse ring when collapsed */}
-        {!isOpen && (
-          <>
-            <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#25D366]/20 duration-1000" />
-            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-white" />
-            </span>
-          </>
-        )}
+      {/* ─── Bottom-Right Floating Action Dock (Pandit AI + WhatsApp) ─── */}
+      <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+        {showAiGuide && <AIGuide hasStickyBottomBar={hasStickyBottomBar} />}
 
-        {isOpen ? (
-          <X className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
-        ) : (
-          <WhatsAppIcon className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
-        )}
-      </button>
+        {/* ─── Single Floating Main Trigger Icon ─── */}
+        <button
+          type="button"
+          id="floating-support-btn"
+          onClick={() =>
+            setIsOpen((prev) => {
+              const next = !prev;
+              if (next) {
+                window.dispatchEvent(new CustomEvent("close-ai-guide"));
+              }
+              return next;
+            })
+          }
+          aria-expanded={isOpen}
+          aria-label={isOpen ? "Close Support Menu" : "Contact Devotee Support"}
+          title={isOpen ? "Close Support" : "Devotee Support"}
+          className={`relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full text-white shadow-xl transition-all duration-300 focus:outline-none focus-visible:ring-4 active:scale-95 border-2 border-white/40 pointer-events-auto cursor-pointer touch-manipulation ${
+            isOpen
+              ? "bg-maroon-900 hover:bg-maroon-800 shadow-maroon-900/50 rotate-90"
+              : "bg-gradient-to-tr from-[#128C7E] via-[#25D366] to-[#128C7E] shadow-[#25D366]/40 hover:scale-105 hover:shadow-[#25D366]/60 focus-visible:ring-[#25D366]"
+          }`}
+        >
+          {/* Glowing pulse ring when collapsed */}
+          {!isOpen && (
+            <>
+              <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#25D366]/20 duration-1000" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-white" />
+              </span>
+            </>
+          )}
+
+          {isOpen ? (
+            <X className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
+          ) : (
+            <WhatsAppIcon className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
+          )}
+        </button>
+      </div>
     </div>
   );
 }

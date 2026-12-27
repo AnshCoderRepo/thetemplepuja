@@ -1,9 +1,12 @@
 import {
+  clearDevoteeSession,
   deleteUser,
   findUserByPhone,
+  getDevoteeToken,
   getUsers,
   markBookingRefunded,
   mergeUserFromServer,
+  setDevoteeSession,
   type UserProfile,
 } from "@/lib/storage";
 import type { DevoteeMediaInput } from "../types/devotee.types";
@@ -185,4 +188,76 @@ export async function deleteCustomerMediaRemote(
 }
 
 export { updateCustomerProfileRemote } from "@/lib/api";
+
+export async function fetchCurrentDevotee(): Promise<UserProfile | null> {
+  try {
+    const token = getDevoteeToken();
+    const res = await fetch("/api/users/me", {
+      cache: "no-store",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as {
+      authenticated?: boolean;
+      user?: UserProfile | null;
+    };
+    if (body.authenticated && body.user) {
+      if (body.user.phone) {
+        mergeUserFromServer(body.user);
+      }
+      return body.user;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCurrentDevoteeProfile(updates: {
+  name?: string;
+  phone?: string;
+  gotra?: string;
+  city?: string;
+  photoUrl?: string;
+}): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  try {
+    const token = getDevoteeToken();
+    const res = await fetch("/api/users/me", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(updates),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      user?: UserProfile;
+      token?: string;
+      error?: string;
+    };
+    if (!res.ok || !body.ok || !body.user) {
+      return { ok: false, error: body.error || "Failed to save profile details." };
+    }
+    setDevoteeSession(body.user.phone || "", body.token || token || undefined);
+    if (body.user.phone) {
+      mergeUserFromServer(body.user);
+    }
+    return { ok: true, user: body.user };
+  } catch {
+    return { ok: false, error: "Network error saving profile details." };
+  }
+}
+
+export async function logoutCurrentDevotee(): Promise<void> {
+  clearDevoteeSession();
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("devotee-auth-changed"));
+  }
+  try {
+    await fetch("/api/users/logout", { method: "POST" });
+  } catch {
+    // ignore
+  }
+}
 

@@ -5,21 +5,31 @@ import {
   razorpayConfigured,
   razorpayKeyId,
 } from "@/lib/razorpay";
-import { getResolvedCatalog, findUserByPhone, getAllAddons } from "@/lib/server-store";
+import {
+  getResolvedCatalog,
+  findUserByIdOrPhone,
+  findUserByPhone,
+  getAllAddons,
+  verifyDevoteeSessionToken,
+} from "@/lib/server-store";
 import { DEMO_POOJA, isDemoSlug, isPoojaActive } from "@/lib/data";
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as {
     poojaSlug?: unknown;
+    bookingId?: unknown;
     packageTier?: unknown;
     couponCode?: unknown;
     phone?: unknown;
     addons?: unknown;
     checkoutAmount?: unknown;
     expectedAmount?: unknown;
+    useWallet?: unknown;
+    walletAmount?: unknown;
   };
 
   const poojaSlug = typeof body.poojaSlug === "string" ? body.poojaSlug.trim() : "";
+  const bookingId = typeof body.bookingId === "string" ? body.bookingId.trim() : "";
   const packageTier = typeof body.packageTier === "string" ? body.packageTier.trim() : undefined;
   const couponCode =
     typeof body.couponCode === "string" && body.couponCode.trim()
@@ -51,7 +61,22 @@ export async function POST(req: NextRequest) {
 
   const catalog = await getResolvedCatalog();
   const normalizedSlug = poojaSlug.toLowerCase().replace(/_/g, "-");
-  const pooja = isDemoSlug(normalizedSlug)
+  const isStandaloneSradhaArpan = normalizedSlug === "sradha-arpan";
+  const pooja = isStandaloneSradhaArpan
+    ? {
+        slug: "sradha-arpan",
+        title: "Sradha Arpan",
+        hindiTitle: "श्रद्धा अर्पण",
+        emoji: "🌸",
+        gradient: "from-saffron-600 to-maroon-800",
+        price: 0,
+        duration: "",
+        bestMuhurat: "",
+        description: "Sacred Temple Chadhava Offering",
+        benefits: [],
+        active: true,
+      }
+    : isDemoSlug(normalizedSlug)
     ? DEMO_POOJA
     : catalog.poojas.find((p) => p.slug === normalizedSlug);
   if (!pooja || !isPoojaActive(pooja)) {
@@ -61,15 +86,38 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Judge coupon eligibility against the phone's real history (server-side),
+  // Judge coupon & wallet eligibility against the devotee's real server profile,
   // and price the order from the catalog so the client can't tamper.
-  const confirmedCount = phone
-    ? ((await findUserByPhone(phone))?.bookings.filter(
-        (b) => b.status === "confirmed"
-      ).length ?? 0)
+  const phoneUser = phone ? await findUserByPhone(phone) : undefined;
+  let sessionUser = undefined;
+  const cookieToken = req.cookies.get("devotee_session")?.value;
+  if (cookieToken) {
+    const subject = verifyDevoteeSessionToken(cookieToken);
+    if (subject) {
+      sessionUser = await findUserByIdOrPhone(subject);
+    }
+  }
+  const walletUser =
+    phoneUser && (phoneUser.walletBalance ?? 0) > 0
+      ? phoneUser
+      : sessionUser && (sessionUser.walletBalance ?? 0) > 0
+      ? sessionUser
+      : phoneUser || sessionUser;
+  const confirmedCount = walletUser
+    ? walletUser.bookings.filter((b) => b.status === "confirmed").length
     : 0;
+  const useWallet = Boolean(body.useWallet);
+  const requestedWalletAmount =
+    typeof body.walletAmount === "number" ? body.walletAmount : undefined;
   const availableAddons = await getAllAddons();
-  const { amount, subtotal, discount, validatedAddons, couponProblem: problem } = computeOrderAmount({
+  const {
+    amount,
+    subtotal,
+    discount,
+    walletApplied,
+    validatedAddons,
+    couponProblem: problem,
+  } = computeOrderAmount({
     pooja,
     packageTier,
     addons,
@@ -78,9 +126,24 @@ export async function POST(req: NextRequest) {
     phone,
     confirmedCount,
     availableAddons,
+    useWallet,
+    walletBalance: walletUser?.walletBalance ?? 0,
+    requestedWalletAmount,
   });
   if (problem) {
     return NextResponse.json({ error: problem }, { status: 400 });
+  }
+
+  if (amount <= 0 && useWallet && walletApplied > 0) {
+    return NextResponse.json({
+      configured: true,
+      paidByWallet: true,
+      amount: 0,
+      subtotal,
+      discount,
+      walletApplied,
+      validatedAddons,
+    });
   }
 
   // Phase 10: Strict Amount Comparison & Mismatch Prevention
@@ -109,6 +172,7 @@ export async function POST(req: NextRequest) {
       receipt,
       notes: {
         poojaSlug,
+        bookingId,
         couponCode: couponCode ?? "",
         phone,
         addonCount: String(validatedAddons.length),
@@ -124,6 +188,7 @@ export async function POST(req: NextRequest) {
       calculatedAmount: amount,
       subtotal,
       discount,
+      walletApplied,
       validatedAddons,
       currency: order.currency,
       receipt: order.receipt,

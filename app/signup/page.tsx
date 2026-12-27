@@ -26,7 +26,7 @@ export default function SignupPage() {
           { icon: "✨", label: "Profile Auto-created" },
         ]}
       />
-      <div className="flex min-h-[50vh] items-center justify-center bg-cream px-4 py-12">
+      <div className="flex min-h-[50vh] items-center justify-center bg-cream px-4 pt-8 pb-24 sm:py-12">
         <DevoteeSignupForm />
       </div>
     </>

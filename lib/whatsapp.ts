@@ -261,3 +261,38 @@ export function ceoMessageAlertText(msg: {
   return lines.filter(Boolean).join("\n");
 }
 
+export interface WalletCreditAlertInfo {
+  name: string;
+  phone: string;
+  amount: number;
+  balanceAfter: number;
+  note?: string;
+}
+
+/** Format the WhatsApp message sent to a devotee when wallet balance is added. */
+export function walletCreditAlertText(info: WalletCreditAlertInfo): string {
+  const lines = [
+    `🙏 Namaste ${info.name}!`,
+    "",
+    `Your templepujasewa Sacred Wallet has been credited with ${formatINR(info.amount)}.`,
+    `Updated Wallet Balance: ${formatINR(info.balanceAfter)}`,
+    info.note ? `Note: ${info.note}` : null,
+    "",
+    `View your wallet in your profile: ${SITE_CONFIG.siteUrl}/profile`,
+    "Om Shanti 🪔",
+    "— templepujasewa",
+  ];
+  return lines.filter((l): l is string => Boolean(l)).join("\n");
+}
+
+/** Fire-and-forget WhatsApp notification to devotee when wallet balance is added. */
+export async function notifyWalletCredited(
+  info: WalletCreditAlertInfo
+): Promise<{ sent: boolean; text: string }> {
+  const text = walletCreditAlertText(info);
+  const to = devoteeWhatsAppNumber(info.phone);
+  if (!to) return { sent: false, text };
+  const sent = await sendWhatsApp(to, text);
+  return { sent, text };
+}
+

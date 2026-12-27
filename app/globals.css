@@ -73,11 +73,11 @@ button, a, input, select, textarea {
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-saffron-500 to-saffron-600 px-7 py-3.5 text-sm font-semibold text-white shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2 cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-saffron-500 to-saffron-600 px-5 py-3 text-xs sm:px-7 sm:py-3.5 sm:text-sm font-semibold text-white whitespace-nowrap shadow-glow transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2 cursor-pointer;
   }
 
   .btn-outline {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border-2 border-saffron-200 bg-white/80 px-7 py-3.5 text-sm font-semibold text-saffron-700 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-saffron-400 hover:bg-saffron-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 cursor-pointer;
+    @apply inline-flex items-center justify-center gap-2 rounded-full border-2 border-saffron-200 bg-white/80 px-5 py-3 text-xs sm:px-7 sm:py-3.5 sm:text-sm font-semibold text-saffron-700 whitespace-nowrap backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-saffron-400 hover:bg-saffron-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 cursor-pointer;
   }
 
   .section-pad {
@@ -106,18 +106,27 @@ button, a, input, select, textarea {
   transform: translateY(0);
 }
 
-/* ---------- Print styles: booking receipt ---------- */
+/* ---------- Print styles: booking receipt (single A4 page) ---------- */
 @page {
   size: A4;
-  margin: 12mm;
+  margin: 8mm;
 }
 
 @media print {
+  html,
   body {
     background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
 
-  /* Hide interactive chrome (buttons, links, nav) */
+  /* Hide site chrome, navigation, sticky footers, and floating widgets */
+  header,
+  footer,
+  nav,
+  #mobile-sticky-footer,
+  [aria-label="Chat on WhatsApp"],
+  [aria-label="Chat with Vedic Pandit AI"],
   .no-print {
     display: none !important;
   }
@@ -125,17 +134,27 @@ button, a, input, select, textarea {
   /* Receipt page: strip section padding and cream background */
   #receipt-page {
     padding: 0 !important;
+    margin: 0 !important;
     background: #fff !important;
   }
 
-  /* Receipt card: flat, full-bleed, one page */
+  #receipt-page > .container-px {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  /* Receipt card: flat, crisp, fits cleanly on one A4 page */
   #receipt-card {
     max-width: 100% !important;
     margin: 0 !important;
-    border: none !important;
-    border-radius: 0 !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 10px !important;
     box-shadow: none !important;
     break-inside: avoid;
+    page-break-inside: avoid;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
   }
 
   /* Keep brand colours (gradient header, status pills, coupon chips) */
@@ -144,9 +163,9 @@ button, a, input, select, textarea {
     print-color-adjust: exact;
   }
 
-  /* Tighten inner padding so the whole receipt fits comfortably */
+  /* Tighten inner padding so the whole receipt fits cleanly on 1 page */
   #receipt-card > div:last-child {
-    padding: 1.25rem 1.5rem !important;
+    padding: 0.75rem 1rem !important;
   }
 }
 

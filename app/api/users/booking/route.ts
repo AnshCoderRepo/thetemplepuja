@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  applyWalletDebitForBooking,
+  awardBookingCashback,
+  createDevoteeSessionToken,
+  findUserByIdOrPhone,
   findUserByPhone,
   generateRandomPassword,
   getStandalonePackages,
   hashPassword,
+  updateOwnDevoteeProfile,
+  upsertBookingForSessionUser,
   upsertUserBooking,
+  verifyDevoteeSessionToken,
 } from "@/lib/server-store";
-import type { BookingInput } from "@/lib/storage";
+import type { BookingInput, UserProfile } from "@/lib/storage";
 import { notifyBookingConfirmed, receiptUrlFor } from "@/lib/whatsapp";
+import { sendBookingReceiptEmail } from "@/lib/email";
 import {
   generateReceiptNumber,
   getRazorpayOrder,
@@ -21,7 +29,7 @@ import { SITE_CONFIG } from "@/lib/config";
 import { sendCapiPurchaseEvent } from "@/lib/meta-capi";
 
 interface PaymentProof {
-  method?: "upi_qr" | "razorpay" | "simulated";
+  method?: "upi_qr" | "razorpay" | "wallet" | "simulated";
   razorpayOrderId?: unknown;
   razorpayPaymentId?: unknown;
   razorpaySignature?: unknown;
@@ -32,6 +40,7 @@ interface PaymentProof {
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => ({}))) as Partial<BookingInput> & {
     payment?: PaymentProof;
+    walletUsed?: unknown;
   };
   const booking = body.booking as BookingInput["booking"] | undefined;
 
@@ -58,7 +67,51 @@ export async function POST(req: NextRequest) {
     const { DEMO_POOJA, isDemoSlug, isPoojaActive } = await import("@/lib/data");
     const catalog = await getResolvedCatalog();
     const normSlug = booking.poojaSlug.toLowerCase().replace(/_/g, "-");
-    const pooja = isDemoSlug(normSlug) ? DEMO_POOJA : catalog.poojas.find((p) => p.slug === normSlug);
+
+    if (normSlug === "sradha-arpan") {
+      if (!Array.isArray(booking.addons) || booking.addons.length === 0) {
+        return NextResponse.json(
+          { error: "Please select at least one Sradha Arpan offering." },
+          { status: 400 }
+        );
+      }
+      const dbAddons = await getAllAddons();
+      for (const item of booking.addons) {
+        if (!item || !item.id) continue;
+        const match = dbAddons.find((a) => a._id === item.id || a.id === item.id);
+        if (!match) {
+          return NextResponse.json(
+            { error: `Offering with ID "${item.id}" does not exist.` },
+            { status: 400 }
+          );
+        }
+        if (match.active === false) {
+          return NextResponse.json(
+            { error: `Offering "${match.name}" is inactive.` },
+            { status: 400 }
+          );
+        }
+      }
+      booking.ritualType = "temple";
+      if (booking.couponCode) {
+        const { isCouponActive } = await import("@/lib/data");
+        const code = String(booking.couponCode).trim().toUpperCase();
+        const c = catalog.coupons[code];
+        if (!c) {
+          return NextResponse.json(
+            { error: `Coupon "${code}" is not a valid coupon code.` },
+            { status: 400 }
+          );
+        }
+        if (!isCouponActive(c)) {
+          return NextResponse.json(
+            { error: `Coupon "${code}" is currently inactive.` },
+            { status: 400 }
+          );
+        }
+      }
+    } else {
+      const pooja = isDemoSlug(normSlug) ? DEMO_POOJA : catalog.poojas.find((p) => p.slug === normSlug);
     if (!pooja || !isPoojaActive(pooja)) {
       return NextResponse.json(
         { error: "The selected puja is not available." },
@@ -186,6 +239,7 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+    }
   }
 
   const targetStatus = booking.status || "confirmed";
@@ -222,8 +276,55 @@ export async function POST(req: NextRequest) {
   let devoteePassword = body.generatedPassword || body.password;
   let passwordHash: string | undefined;
 
+  // Resolve existing phone/session devotee account for wallet redemption & cashback
+  const phoneUser = await findUserByPhone(normalizedPhone);
+  let sessionUser = undefined;
+  const cookieToken = req.cookies.get("devotee_session")?.value;
+  const authHeader = req.headers.get("authorization") || "";
+  const bearerSessionToken = authHeader.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
+  const rawSessionToken = cookieToken || bearerSessionToken;
+  if (rawSessionToken) {
+    const subject = verifyDevoteeSessionToken(rawSessionToken);
+    if (subject) {
+      sessionUser = await findUserByIdOrPhone(subject);
+    }
+  }
+  const walletAccount =
+    phoneUser && (phoneUser.walletBalance ?? 0) > 0
+      ? phoneUser
+      : sessionUser && (sessionUser.walletBalance ?? 0) > 0
+      ? sessionUser
+      : phoneUser || sessionUser;
+
+  const rawRequestedWallet =
+    typeof body.walletUsed === "number"
+      ? body.walletUsed
+      : typeof booking.walletUsed === "number"
+      ? booking.walletUsed
+      : 0;
+  const requestedWallet =
+    typeof rawRequestedWallet === "number" && Number.isFinite(rawRequestedWallet) && rawRequestedWallet > 0
+      ? Math.round(rawRequestedWallet * 100) / 100
+      : 0;
+
+  if (requestedWallet > 0 && targetStatus === "confirmed") {
+    const availableBal = typeof walletAccount?.walletBalance === "number" ? walletAccount.walletBalance : 0;
+    if (requestedWallet > availableBal) {
+      return NextResponse.json(
+        {
+          error: `Insufficient wallet balance. Available balance is ₹${availableBal}.`,
+          code: "INSUFFICIENT_WALLET_BALANCE",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   // Phase 10: Authoritative server-side price calculation for consistency audit
   let backendCalculatedAmount: number | null = null;
+  let authoritativeWalletApplied = 0;
   if (booking.poojaSlug) {
     try {
       const { getResolvedCatalog, getAllAddons } = await import("@/lib/server-store");
@@ -242,12 +343,21 @@ export async function POST(req: NextRequest) {
           couponMap: catalog.coupons,
           phone: normalizedPhone,
           availableAddons,
+          useWallet: requestedWallet > 0,
+          walletBalance: walletAccount?.walletBalance ?? 0,
+          requestedWalletAmount: requestedWallet,
         });
         backendCalculatedAmount = computed.amount;
+        authoritativeWalletApplied = computed.walletApplied;
       }
     } catch {
       // ignore
     }
+  } else if (requestedWallet > 0) {
+    authoritativeWalletApplied = Math.min(
+      requestedWallet,
+      typeof walletAccount?.walletBalance === "number" ? walletAccount.walletBalance : 0
+    );
   }
 
   if (
@@ -285,7 +395,26 @@ export async function POST(req: NextRequest) {
       typeof body.payment?.upiTransactionId === "string" ||
       typeof booking.upiTransactionId === "string";
 
-    if (isUpiQrPayment) {
+    const isWalletOnlyPayment =
+      (booking.paymentMethod === "wallet" || body.payment?.method === "wallet") &&
+      authoritativeWalletApplied > 0 &&
+      Math.round(booking.amount * 100) === 0 &&
+      (backendCalculatedAmount === null || Math.round(backendCalculatedAmount * 100) === 0);
+
+    if (isWalletOnlyPayment) {
+      booking.paymentMethod = "wallet";
+      booking.paidAt = booking.paidAt || new Date().toISOString();
+      booking.status = "confirmed";
+      booking.walletUsed = authoritativeWalletApplied;
+      booking.paymentAudit = {
+        checkoutAmount: 0,
+        calculatedAmount: backendCalculatedAmount ?? 0,
+        recordedAmount: 0,
+        currency: booking.currency || "INR",
+        consistencyStatus: "MATCHED",
+        auditedAt: new Date().toISOString(),
+      };
+    } else if (isUpiQrPayment) {
       // Devotee paid via merchant UPI ID / QR code
       booking.paymentMethod = "upi_qr";
       const utr =
@@ -463,28 +592,99 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const user = await upsertUserBooking({
-    phone: normalizedPhone,
-    name: body.name.trim(),
-    gotra: typeof body.gotra === "string" ? body.gotra : "",
-    city: typeof body.city === "string" ? body.city : "",
-    email: typeof body.email === "string" ? body.email : "",
-    address: typeof (body as { address?: unknown }).address === "string"
-      ? (body as { address: string }).address.trim()
-      : typeof booking.address === "string"
-      ? booking.address.trim()
-      : undefined,
-    ritualType: booking.ritualType,
-    booking,
-    passwordHash,
-    generatedPassword: devoteePassword,
-  });
+  // Idempotently debit applied wallet balance before finalizing confirmed booking
+  let walletUsed = 0;
+  if (booking.status === "confirmed" && authoritativeWalletApplied > 0 && walletAccount) {
+    const debitRes = await applyWalletDebitForBooking(
+      walletAccount.id || walletAccount.phone,
+      authoritativeWalletApplied,
+      booking.bookingId,
+      booking.poojaTitle
+    );
+    if (!debitRes.ok) {
+      return NextResponse.json(
+        { error: debitRes.error || "Failed to apply wallet balance." },
+        { status: 400 }
+      );
+    }
+    walletUsed = debitRes.debited;
+    booking.walletUsed = walletUsed;
+  }
+
+  // If an authenticated devotee (e.g. Google Sign-In) creates this booking, always attach
+  // the booking directly to their signed-in account so it shows in their Profile immediately.
+  booking.contactPhone = normalizedPhone;
+  let user: UserProfile | null = null;
+  if (sessionUser) {
+    if (!sessionUser.phone && !phoneUser) {
+      await updateOwnDevoteeProfile(sessionUser.id, { phone: normalizedPhone });
+    }
+    user = await upsertBookingForSessionUser(sessionUser.id, {
+      phone: normalizedPhone,
+      name: body.name.trim(),
+      gotra: typeof body.gotra === "string" ? body.gotra : "",
+      city: typeof body.city === "string" ? body.city : "",
+      email: typeof body.email === "string" ? body.email : "",
+      address: typeof (body as { address?: unknown }).address === "string"
+        ? (body as { address: string }).address.trim()
+        : typeof booking.address === "string"
+        ? booking.address.trim()
+        : undefined,
+      ritualType: booking.ritualType,
+      booking,
+      passwordHash,
+      generatedPassword: devoteePassword,
+    });
+  }
+  if (!user) {
+    user = await upsertUserBooking({
+      phone: normalizedPhone,
+      name: body.name.trim(),
+      gotra: typeof body.gotra === "string" ? body.gotra : "",
+      city: typeof body.city === "string" ? body.city : "",
+      email: typeof body.email === "string" ? body.email : "",
+      address: typeof (body as { address?: unknown }).address === "string"
+        ? (body as { address: string }).address.trim()
+        : typeof booking.address === "string"
+        ? booking.address.trim()
+        : undefined,
+      ritualType: booking.ritualType,
+      booking,
+      passwordHash,
+      generatedPassword: devoteePassword,
+    });
+  }
+
+  // Automatically credit 5% wallet cashback on confirmed payments (idempotent per bookingId)
+  let cashbackEarned = 0;
+  if (booking.status === "confirmed" && booking.amount > 0) {
+    const cbRes = await awardBookingCashback(
+      user.id || normalizedPhone,
+      booking.bookingId,
+      booking.poojaTitle,
+      booking.amount
+    );
+    if (cbRes.ok) {
+      cashbackEarned = cbRes.cashbackEarned;
+      if (cashbackEarned > 0) {
+        booking.cashbackEarned = cashbackEarned;
+      }
+      if (cbRes.user) {
+        user = cbRes.user;
+      }
+    }
+  }
 
   // Alert the admin and send the devotee their confirmation on WhatsApp only on confirmed bookings
   if (booking.status === "confirmed") {
     const host = req.headers.get("host");
     const siteUrl = process.env.SITE_URL || (host ? `http://${host}` : "http://localhost:3000");
     const passToSend = devoteePassword || user.generatedPassword;
+    const generatedReceiptUrl = receiptUrlFor(
+      host,
+      booking.bookingId,
+      normalizedPhone
+    );
 
     notifyBookingConfirmed({
       bookingId: booking.bookingId,
@@ -499,16 +699,32 @@ export async function POST(req: NextRequest) {
       reason: booking.reason,
       paymentMethod: booking.paymentMethod,
       upiTransactionId: booking.upiTransactionId,
-      receiptUrl: receiptUrlFor(
-        host,
-        booking.bookingId,
-        normalizedPhone
-      ),
+      receiptUrl: generatedReceiptUrl,
       credentials: {
         username: normalizedPhone,
         password: passToSend,
         loginUrl: `${siteUrl}/login`,
       },
+    });
+
+    // Send Official Receipt email when a real devotee email is present (non-blocking)
+    void sendBookingReceiptEmail({
+      bookingId: booking.bookingId,
+      receiptNumber: booking.receiptNumber,
+      poojaTitle: booking.poojaTitle,
+      name: body.name.trim(),
+      email: (typeof body.email === "string" && !body.email.endsWith("@templepujasewa.com"))
+        ? body.email
+        : user.email,
+      phone: normalizedPhone,
+      date: booking.date,
+      time: booking.time,
+      amount: booking.amount,
+      paymentMethod: booking.paymentMethod,
+      upiTransactionId: booking.upiTransactionId,
+      receiptUrl: generatedReceiptUrl,
+    }).catch(() => {
+      // Non-blocking email fallback
     });
 
     // Dispatch Meta Conversions API (CAPI) Purchase event (non-blocking, deduplicated)
@@ -538,13 +754,36 @@ export async function POST(req: NextRequest) {
   broadcastRealtime({ type: "devotee_updated", target: normalizedPhone });
   broadcastRealtime({ type: "catalog_updated", section: "events" });
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     ok: true,
     user,
     booking,
+    walletUsed,
+    cashbackEarned,
     credentials: {
       username: normalizedPhone,
       password: devoteePassword || user.generatedPassword,
     },
   });
+
+  if (sessionUser && user.id === sessionUser.id) {
+    const nextToken = createDevoteeSessionToken(user.phone || user.id);
+    response.cookies.set("devotee_session", nextToken, {
+      path: "/",
+      maxAge: 30 * 24 * 60 * 60,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    });
+    if (user.phone) {
+      response.cookies.set("devotee_phone", user.phone, {
+        path: "/",
+        maxAge: 30 * 24 * 60 * 60,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+      });
+    }
+  }
+
+  return response;
 }

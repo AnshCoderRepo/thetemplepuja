@@ -25,6 +25,7 @@ import {
   type Testimonial,
   type UpcomingEventSpec,
   type Addon,
+  type SradhaArpanCampaign,
 } from "./data";
 import type { GalleryItem } from "./gallery-types";
 import {
@@ -67,6 +68,7 @@ export interface ResolvedCatalog {
   platformSettings?: PlatformSettings;
   faqs?: FaqItem[];
   siteContent?: SiteContent;
+  sradhaArpanCampaigns?: SradhaArpanCampaign[];
 }
 
 const DEFAULT_CONFIG = { email: "admin@thetemplepuja.com", isDefault: true };
@@ -150,6 +152,7 @@ export function fetchCatalog(): Promise<ResolvedCatalog> {
             testimonials: body.testimonials ?? getCatalogTestimonials(),
             faqs: body.faqs ?? getCatalogFaqs(),
             siteContent: body.siteContent ?? getCatalogSiteContent(),
+            sradhaArpanCampaigns: body.sradhaArpanCampaigns ?? [],
           };
         }
         throw new Error("unexpected catalog payload");
@@ -171,6 +174,7 @@ export function fetchCatalog(): Promise<ResolvedCatalog> {
           testimonials: getCatalogTestimonials(),
           faqs: getCatalogFaqs(),
           siteContent: getCatalogSiteContent(),
+          sradhaArpanCampaigns: [],
         };
       }
     })();
@@ -208,7 +212,8 @@ export type CatalogSection =
   | "blogs"
   | "testimonials"
   | "faqs"
-  | "siteContent";
+  | "siteContent"
+  | "sradhaArpanCampaigns";
 
 export async function saveCatalogSection(
   section: CatalogSection,
@@ -751,6 +756,42 @@ export async function updateCustomerProfileRemote(
   }
 }
 
+export async function creditCustomerWalletRemote(
+  userId: string,
+  amount: number,
+  note: string | undefined,
+  token: string
+): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  notification?: { whatsappSent: boolean; emailSent: boolean; messageText: string };
+  error?: string;
+}> {
+  try {
+    const res = await fetch("/api/admin/users/wallet", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ userId, amount, note }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      user?: UserProfile;
+      notification?: { whatsappSent: boolean; emailSent: boolean; messageText: string };
+      error?: string;
+    };
+    if (res.ok && body.user) {
+      mergeUserFromServer(body.user);
+      return { ok: true, user: body.user, notification: body.notification };
+    }
+    return { ok: false, error: body.error || "Failed to add wallet balance." };
+  } catch {
+    return { ok: false, error: "Network error while adding wallet balance." };
+  }
+}
+
 // ===================== CHATBOT & PLATFORM APIS =====================
 
 export async function fetchChatbotConfigRemote(token?: string): Promise<{
@@ -1271,7 +1312,7 @@ export async function fetchAdminAddons(token: string): Promise<{
 }
 
 export async function saveAdminAddon(
-  addon: Partial<Addon & { assignedPoojaSlugs?: string[] }>,
+  addon: Partial<Addon & { assignedPoojaSlugs?: string[]; parentArpanSlugs?: string[] }>,
   token: string
 ): Promise<{ ok: boolean; addon?: Addon; error?: string; status?: number }> {
   try {

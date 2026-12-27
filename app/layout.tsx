@@ -1,19 +1,13 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Devanagari, Playfair_Display, Poppins } from "next/font/google";
+import { Noto_Sans_Devanagari, Poppins } from "next/font/google";
 import "./globals.css";
 
 import dynamic from "next/dynamic";
 import Script from "next/script";
 
-const display = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
 const sans = Poppins({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600", "700", "800"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -26,7 +20,7 @@ const devanagari = Noto_Sans_Devanagari({
 });
 import { SITE_URL } from "@/lib/seo";
 import { ErrorBoundary } from "@/components/common";
-import { PublicHeader } from "@/components/layout";
+import { PublicHeader, MobileStickyFooter } from "@/components/layout";
 import { MetaPixel, GoogleAnalytics } from "@/components/analytics";
 import Providers from "@/components/providers/Providers";
 import { FB_PIXEL_ID } from "@/lib/meta-pixel";
@@ -83,7 +77,7 @@ export default function RootLayout({
     <html
       lang="hi"
       suppressHydrationWarning
-      className={`${display.variable} ${sans.variable} ${devanagari.variable}`}
+      className={`${sans.variable} ${devanagari.variable}`}
     >
       <head>
         <link rel="preconnect" href="https://connect.facebook.net" />
@@ -129,6 +123,7 @@ export default function RootLayout({
           <ErrorBoundary>
             <PublicHeader />
             {children}
+            <MobileStickyFooter />
             <GlobalClientModals />
           </ErrorBoundary>
         </Providers>

@@ -19,14 +19,14 @@ export default function LoginPage() {
             Access Your <span className="text-amber-200">Sacred Account</span>
           </>
         }
-        subtitle="Sign in with your registered mobile number to view your pooja bookings, live video links, and download receipts."
+        subtitle="Sign in with your Google account to view your pooja bookings, live video links, and download receipts."
         facts={[
           { icon: "🪔", label: "Your Bookings" },
           { icon: "🙏", label: "Upcoming Poojas" },
           { icon: "🔒", label: "Secure Access" },
         ]}
       />
-      <div className="flex min-h-[50vh] items-center justify-center bg-cream px-4 py-12">
+      <div className="flex min-h-[50vh] items-center justify-center bg-cream px-4 pt-8 pb-24 sm:py-12">
         <DevoteeLoginForm />
       </div>
     </>

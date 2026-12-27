@@ -14,8 +14,11 @@ import {
   HeartHandshake,
   Heart,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { fetchPujaAddons, fetchPujaPackages, fetchUserByPhone, syncUserFromServer } from "@/lib/api";
+import { fetchCurrentDevotee } from "@/features/devotees/api/devoteeApi";
+import { calculateBookingCashback, calculateWalletRedemption } from "@/lib/wallet";
 import { SITE_CONFIG } from "@/lib/config";
 import {
   defaultAddons,
@@ -34,7 +37,7 @@ import {
 } from "@/lib/data";
 import { formatINR } from "@/lib/format";
 import { isValidIndianPhone } from "@/lib/validation";
-import type { BookingAddonItem, BookingRecord } from "@/lib/storage";
+import type { BookingAddonItem, BookingRecord, UserProfile } from "@/lib/storage";
 import { saveIncompleteBooking, removeIncompleteBooking } from "@/lib/incomplete-booking";
 import {
   saveActiveBookingSession,
@@ -43,7 +46,7 @@ import {
 } from "@/lib/booking-session";
 import type { ResumeBookingData } from "@/components/providers/BookingModalContext";
 import { useCatalog } from "@/features/catalog";
-import { useI18n } from "@/components/providers";
+import { useI18n, useLoginModal } from "@/components/providers";
 import { loadRazorpayScript } from "@/features/payments/services/razorpayScript";
 import { createRazorpayOrderRemote } from "@/features/payments/api/paymentApi";
 import CouponInput from "@/features/payments/components/CouponInput";
@@ -104,6 +107,7 @@ export default function BookingFlow({
 }: BookingFlowProps) {
   const { poojas: catalogPoojas, coupons, temples } = useCatalog();
   const { locale, t } = useI18n();
+  const { openLoginModal } = useLoginModal();
 
   // 3-step popup flow:
   // Step 1: Select Option (Single, Couple, Family with price only)
@@ -139,6 +143,58 @@ export default function BookingFlow({
   // Dynamic packages fetched from API (managed by Admin)
   const [dynamicPackages, setDynamicPackages] = useState<any[]>([]);
   const [loadingPackages, setLoadingPackages] = useState(false);
+  const [availableWalletBalance, setAvailableWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
+  const [signedInEmail, setSignedInEmail] = useState("");
+  const [signedInUser, setSignedInUser] = useState<UserProfile | null>(null);
+
+  // Load wallet balance & details for an already signed-in devotee (Google or Phone session)
+  useEffect(() => {
+    let active = true;
+    const syncAuthSession = () => {
+      fetchCurrentDevotee()
+        .then((me) => {
+          if (!active) return;
+          if (!me) {
+            setSignedInUser(null);
+            return;
+          }
+          setSignedInUser(me);
+          if (typeof me.walletBalance === "number" && me.walletBalance > 0) {
+            setAvailableWalletBalance(me.walletBalance);
+          }
+          if (
+            me.email &&
+            !me.email.startsWith("pw:") &&
+            !me.email.endsWith("@templepujasewa.com")
+          ) {
+            setSignedInEmail(me.email);
+          }
+          if (me.phone && !phone) {
+            setPhone(me.phone.replace(/\D/g, "").slice(-10));
+          }
+          if (me.name && !name) {
+            setName(me.name);
+          }
+          if (me.gotra && !gotra) {
+            setGotra(me.gotra);
+          }
+        })
+        .catch(() => {
+          if (active) setSignedInUser(null);
+        });
+    };
+
+    syncAuthSession();
+    window.addEventListener("devotee-auth-changed", syncAuthSession);
+    window.addEventListener("devotee-session-changed", syncAuthSession);
+    return () => {
+      active = false;
+      window.removeEventListener("devotee-auth-changed", syncAuthSession);
+      window.removeEventListener("devotee-session-changed", syncAuthSession);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -279,6 +335,7 @@ export default function BookingFlow({
     if (!resumeData) return;
     if (resumeData.poojaSlug) setPrayerSlug(resumeData.poojaSlug);
     if (resumeData.packageTier) setSelectedTier(resumeData.packageTier);
+    if (resumeData.step) setCurrentStep(resumeData.step);
     if (resumeData.addons) setSelectedAddons(resumeData.addons);
     const pName =
       resumeData.primaryName ||
@@ -391,6 +448,7 @@ export default function BookingFlow({
 
   // Sync selectedTier with puja's packages
   useEffect(() => {
+    if (loadingPackages) return;
     if (configuredPackages.length > 0) {
       const current = String(selectedTier || "").toLowerCase().trim();
       const matched = configuredPackages.find((pkg) => {
@@ -402,9 +460,21 @@ export default function BookingFlow({
         setSelectedTier(defaultId as PackageTier);
       }
     } else {
-      setSelectedTier("standard" as PackageTier);
+      const current = String(selectedTier || "").toLowerCase().trim();
+      const defaultValidTiers = new Set([
+        "standard",
+        "single",
+        "couple",
+        "family",
+        "individual-sankalp",
+        "family-havan-seva",
+        "sampoorna-maha-seva",
+      ]);
+      if (!defaultValidTiers.has(current)) {
+        setSelectedTier("standard" as PackageTier);
+      }
     }
-  }, [configuredPackages]);
+  }, [configuredPackages, loadingPackages, selectedTier]);
 
   // Calculate pricing
   const packagePrice = useMemo(() => {
@@ -416,7 +486,25 @@ export default function BookingFlow({
       });
       return matched ? matched.price : configuredPackages[0].price;
     }
-    return selectedPooja?.price ?? 1101;
+    const basePrice = selectedPooja?.price ?? 1101;
+    const cleanTier = String(selectedTier || "").toLowerCase().trim();
+    if (basePrice > 1) {
+      if (cleanTier === "family-havan-seva") {
+        return Math.round(basePrice * 1.8);
+      }
+      if (cleanTier === "sampoorna-maha-seva") {
+        return Math.round(basePrice * 3.2);
+      }
+      if (cleanTier === "couple") {
+        const raw = Math.round(basePrice * 1.8);
+        return Math.round(raw / 100) * 100 + 1;
+      }
+      if (cleanTier === "family") {
+        const raw = Math.round(basePrice * 2.5);
+        return Math.round(raw / 100) * 100 + 1;
+      }
+    }
+    return basePrice;
   }, [configuredPackages, selectedTier, selectedPooja?.price]);
 
   // Chadhava items
@@ -506,7 +594,22 @@ export default function BookingFlow({
   const discount = appliedCoupon
     ? couponDiscount(appliedCoupon.code, packagePrice, coupons)
     : 0;
-  const finalTotal = Math.max(total - discount, 0);
+  const netAfterCoupon = Math.max(total - discount, 0);
+  const maxWalletUsable = calculateWalletRedemption(
+    netAfterCoupon,
+    availableWalletBalance,
+    true
+  );
+  const walletDeduction = calculateWalletRedemption(
+    netAfterCoupon,
+    availableWalletBalance,
+    useWallet
+  );
+  const finalTotal = Math.max(
+    Math.round((netAfterCoupon - walletDeduction) * 100) / 100,
+    0
+  );
+  const estimatedCashback = calculateBookingCashback(finalTotal);
   const phoneValid = isValidIndianPhone(phone);
 
   // Auto-save incomplete booking progress in background whenever selections or details change
@@ -540,6 +643,7 @@ export default function BookingFlow({
       packageTier: selectedTier,
       amount: finalTotal,
       discount,
+      walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
       couponCode: appliedCoupon?.code ?? null,
       date: initialDate || selectedPooja.startDate || new Date().toISOString().slice(0, 10),
       time: initialTime || selectedPooja.eventTime || selectedPooja.bestMuhurat || "06:30 PM IST",
@@ -671,6 +775,11 @@ export default function BookingFlow({
         syncUserFromServer(cleanPhone);
         if (serverUser.name) handlePrimaryNameChange(serverUser.name);
         if (serverUser.gotra) handlePrimaryGotraChange(serverUser.gotra);
+        if (typeof serverUser.walletBalance === "number") {
+          setAvailableWalletBalance((prev) =>
+            Math.max(prev, serverUser.walletBalance ?? 0)
+          );
+        }
       }
     };
     loadProfile();
@@ -748,8 +857,48 @@ export default function BookingFlow({
       }
     }
 
+    const activeUser = signedInUser || (await fetchCurrentDevotee().catch(() => null));
+    if (!activeUser) {
+      openLoginModal({
+        initialPhone: phone.replace(/\D/g, "").slice(-10),
+        title:
+          locale === "hi"
+            ? "पेमेंट से पहले लॉगिन करें"
+            : "Sign In to Complete Payment",
+        subtitle:
+          locale === "hi"
+            ? "बुकिंग, रसीद और Sacred Wallet कैशबैक सुरक्षित रखने के लिए कृपया Google से लॉगिन करें।"
+            : "Please sign in with Google before paying so your booking, Sacred Wallet cashback, and official receipt stay saved to your account.",
+        onSuccess: (loggedInUser) => {
+          setSignedInUser(loggedInUser);
+          if (
+            loggedInUser.email &&
+            !loggedInUser.email.startsWith("pw:") &&
+            !loggedInUser.email.endsWith("@templepujasewa.com")
+          ) {
+            setSignedInEmail(loggedInUser.email);
+          }
+          if (typeof loggedInUser.walletBalance === "number" && loggedInUser.walletBalance > 0) {
+            setAvailableWalletBalance(loggedInUser.walletBalance);
+          }
+          void proceedToPaymentAuthenticated(loggedInUser);
+        },
+      });
+      return;
+    }
+
+    await proceedToPaymentAuthenticated(activeUser);
+  };
+
+  const proceedToPaymentAuthenticated = async (authUser?: UserProfile | null) => {
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-    const userEmail = `${cleanPhone}@templepujasewa.com`;
+    const authEmail =
+      authUser?.email &&
+      !authUser.email.startsWith("pw:") &&
+      !authUser.email.endsWith("@templepujasewa.com")
+        ? authUser.email
+        : "";
+    const userEmail = authEmail || signedInEmail || `${cleanPhone}@templepujasewa.com`;
     const primaryName =
       isSingleOrGeneralTier
         ? name.trim()
@@ -810,6 +959,7 @@ export default function BookingFlow({
       familyMembers: isFamilyTier ? devoteesList : undefined,
       amount: finalTotal,
       discount,
+      walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
       couponCode: appliedCoupon?.code ?? null,
       addonCount: addonItems.length,
       addons: addonItems,
@@ -849,6 +999,25 @@ export default function BookingFlow({
       // Handled in storage layer fallback
     }
 
+    // If 100% covered by Sacred Wallet balance, confirm directly without gateway
+    if (finalTotal === 0 && walletDeduction > 0) {
+      await handlePaymentSuccess(
+        bId,
+        { method: "wallet" },
+        {
+          amount: 0,
+          subtotal: total,
+          addonTotal: chadhavaTotal,
+          discount,
+          walletUsed: walletDeduction,
+          coupon: appliedCoupon,
+          addons: addonItems,
+        }
+      );
+      setIsProcessingPayment(false);
+      return;
+    }
+
     // When UPI QR payment mode is active, proceed directly to Step 4 (UPI & QR payment screen)
     if (SITE_CONFIG.payment.mode === "upi_qr") {
       setIsProcessingPayment(false);
@@ -873,11 +1042,14 @@ export default function BookingFlow({
     try {
       const orderResult = await createRazorpayOrderRemote({
         poojaSlug: selectedPooja?.slug || prayerSlug,
+        bookingId: bId,
         packageTier: selectedTier,
         addons: addonItems.map((a) => ({ id: a.id, quantity: a.quantity })),
         couponCode: appliedCoupon?.code ?? null,
         phone: cleanPhone,
         checkoutAmount: finalTotal,
+        useWallet: walletDeduction > 0,
+        walletAmount: walletDeduction > 0 ? walletDeduction : undefined,
       });
 
       if (orderResult.configured && orderResult.orderId && orderResult.keyId) {
@@ -960,7 +1132,7 @@ export default function BookingFlow({
             }
 
             await handlePaymentSuccess(
-              activeBookingId,
+              bId,
               {
                 razorpayOrderId: orderId,
                 razorpayPaymentId: paymentId,
@@ -1039,13 +1211,14 @@ export default function BookingFlow({
       // Demo mode fallback — simulate 1s processing and complete booking
       setTimeout(async () => {
         await handlePaymentSuccess(
-          activeBookingId,
+          bId,
           undefined,
           {
             amount: finalTotal,
             subtotal: total,
             addonTotal: chadhavaTotal,
             discount,
+            walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
             coupon: appliedCoupon,
             addons: addonItems,
           }
@@ -1069,7 +1242,7 @@ export default function BookingFlow({
     const generatedPassword = generateDevoteePassword();
 
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-    const userEmail = `${cleanPhone}@templepujasewa.com`;
+    const userEmail = signedInEmail || `${cleanPhone}@templepujasewa.com`;
     const primaryName =
       isSingleOrGeneralTier
         ? name.trim()
@@ -1125,6 +1298,7 @@ export default function BookingFlow({
       familyMembers: isFamilyTier ? devoteesList : undefined,
       amount: finalTotal,
       discount,
+      walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
       couponCode: appliedCoupon?.code ?? null,
       addonCount: addonItems.length,
       addons: addonItems,
@@ -1137,6 +1311,7 @@ export default function BookingFlow({
     };
 
     let finalPassword = generatedPassword;
+    let earnedCashback = 0;
     try {
       const submitRes = await submitBooking({
         name: primaryName,
@@ -1146,6 +1321,7 @@ export default function BookingFlow({
         address: isHome ? homeAddress.trim() : undefined,
         ritualType: isHome ? "home" : "temple",
         email: userEmail,
+        walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
         booking: upiBookingRecord,
         payment: {
           method: "upi_qr",
@@ -1156,6 +1332,9 @@ export default function BookingFlow({
       });
       if (submitRes?.credentials?.password) {
         finalPassword = submitRes.credentials.password;
+      }
+      if (typeof submitRes?.cashbackEarned === "number") {
+        earnedCashback = submitRes.cashbackEarned;
       }
     } catch {
       // Handled in storage layer fallback
@@ -1168,6 +1347,8 @@ export default function BookingFlow({
       subtotal: total,
       addonTotal: chadhavaTotal,
       discount,
+      walletUsed: walletDeduction > 0 ? walletDeduction : undefined,
+      cashbackEarned: earnedCashback,
       coupon: appliedCoupon,
       addons: addonItems,
       date: formatBookingDate(finalDate),
@@ -1295,9 +1476,11 @@ export default function BookingFlow({
     };
 
     const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-    const userEmail = `${cleanPhone}@templepujasewa.com`;
+    const userEmail = signedInEmail || `${cleanPhone}@templepujasewa.com`;
 
     let finalPassword = generatedPassword;
+    let earnedCashback = 0;
+    const appliedWallet = summary?.walletUsed ?? (walletDeduction > 0 ? walletDeduction : 0);
     try {
       const submitRes = await submitBooking({
         name: primaryName,
@@ -1307,12 +1490,20 @@ export default function BookingFlow({
         address: isHome ? homeAddress.trim() : undefined,
         ritualType: isHome ? "home" : "temple",
         email: userEmail,
-        booking: newBookingRecord,
+        walletUsed: appliedWallet > 0 ? appliedWallet : undefined,
+        booking: {
+          ...newBookingRecord,
+          walletUsed: appliedWallet > 0 ? appliedWallet : undefined,
+          paymentMethod: payment?.method || newBookingRecord.paymentMethod,
+        },
         payment,
         generatedPassword,
       });
       if (submitRes?.credentials?.password) {
         finalPassword = submitRes.credentials.password;
+      }
+      if (typeof submitRes?.cashbackEarned === "number") {
+        earnedCashback = submitRes.cashbackEarned;
       }
     } catch {
       // Handled in storage layer fallback
@@ -1325,6 +1516,8 @@ export default function BookingFlow({
       subtotal: total,
       addonTotal: chadhavaTotal,
       discount: summary?.discount ?? discount,
+      walletUsed: appliedWallet > 0 ? appliedWallet : undefined,
+      cashbackEarned: earnedCashback,
       coupon: summary?.coupon ?? appliedCoupon,
       addons: addonItems,
       date: formatBookingDate(finalDate),
@@ -1374,19 +1567,7 @@ export default function BookingFlow({
     clearActiveBookingSession();
   };
 
-  if (confirmed) {
-    return (
-      <BookingConfirmation
-        confirmed={confirmed}
-        basePrice={packagePrice}
-        phone={phone}
-        onClose={onClose}
-        isModal={isModal}
-      />
-    );
-  }
-
-  // Dynamic Puja-wise packages definition
+  // Dynamic Puja-wise packages definition — must stay above any early return (Rules of Hooks)
   const packageOptions: {
     id: PackageTier;
     label: string;
@@ -1431,6 +1612,18 @@ export default function BookingFlow({
     }
     return [];
   }, [configuredPackages, locale]);
+
+  if (confirmed) {
+    return (
+      <BookingConfirmation
+        confirmed={confirmed}
+        basePrice={packagePrice}
+        phone={phone}
+        onClose={onClose}
+        isModal={isModal}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col h-full min-h-0 w-full overflow-hidden">
@@ -1667,7 +1860,7 @@ export default function BookingFlow({
               <div className="inline-flex items-center gap-2 rounded-xl bg-white border border-saffron-200 px-3.5 py-1.5 shadow-xs">
                 <span className="text-xs font-semibold text-ink-soft">Dakshina:</span>
                 <span className="font-display text-base font-extrabold text-saffron-700">
-                  {formatINR(selectedPooja?.price ?? 1101)}
+                  {formatINR(packagePrice)}
                 </span>
               </div>
             </div>
@@ -2255,6 +2448,36 @@ export default function BookingFlow({
             />
           )}
 
+          {/* Sacred Wallet Balance Redemption Toggle */}
+          {availableWalletBalance > 0 && (
+            <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/90 to-teal-50/70 p-3.5 shadow-2xs">
+              <label className="flex items-start gap-3 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={useWallet}
+                  onChange={(e) => setUseWallet(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-extrabold text-emerald-950">
+                      <Wallet className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      <span>Use Sacred Wallet Balance</span>
+                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
+                      Avail: {formatINR(availableWalletBalance)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-emerald-900/80">
+                    {useWallet
+                      ? `Applying ${formatINR(walletDeduction)} from your Sacred Wallet toward this booking.`
+                      : `Save ${formatINR(maxWalletUsable)} now using your Sacred Wallet cashback & credits.`}
+                  </p>
+                </div>
+              </label>
+            </div>
+          )}
+
           {/* Clean Order Price Summary */}
           <div className="rounded-2xl border border-saffron-100 bg-saffron-50/40 p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs text-ink-soft">
@@ -2296,6 +2519,13 @@ export default function BookingFlow({
               </div>
             )}
 
+            {walletDeduction > 0 && (
+              <div className="flex items-center justify-between text-xs text-emerald-700 font-semibold">
+                <span>Sacred Wallet Applied</span>
+                <span>−{formatINR(walletDeduction)}</span>
+              </div>
+            )}
+
             <div className="border-t border-saffron-200/80 pt-2 flex items-center justify-between">
               <span className="font-display text-sm font-bold text-ink">
                 Total Dakshina
@@ -2304,6 +2534,13 @@ export default function BookingFlow({
                 {formatINR(finalTotal)}
               </span>
             </div>
+
+            {estimatedCashback > 0 && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200/80 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 flex items-center justify-between">
+                <span>🎁 Sacred Wallet Cashback (5%)</span>
+                <span className="font-extrabold">+{formatINR(estimatedCashback)}</span>
+              </div>
+            )}
           </div>
 
           {/* Error notification if payment initiation fails */}
@@ -2424,7 +2661,7 @@ export default function BookingFlow({
                   id="booking-step-3-pay-btn"
                   disabled={isProcessingPayment}
                   onClick={handleProceedToPayment}
-                  className={`flex-1 flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-xs sm:text-sm font-bold text-white shadow-md transition-all cursor-pointer touch-manipulation ${
+                  className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl py-3 px-3 sm:px-4 text-xs sm:text-sm font-bold text-white whitespace-nowrap shadow-md transition-all cursor-pointer touch-manipulation ${
                     isProcessingPayment
                       ? "bg-saffron-600 cursor-wait opacity-90 shadow-saffron-600/20"
                       : "bg-gradient-to-r from-saffron-500 to-saffron-600 shadow-saffron-600/20 hover:from-saffron-400 hover:to-saffron-500 active:scale-[0.99]"
@@ -2432,21 +2669,32 @@ export default function BookingFlow({
                 >
                   {isProcessingPayment ? (
                     <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                      <span>
+                      <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                      <span className="truncate">
                         {SITE_CONFIG.payment.mode === "upi_qr"
-                          ? "Loading UPI Payment..."
-                          : "Opening Razorpay Gateway..."}
+                          ? "Loading UPI..."
+                          : "Opening Gateway..."}
                       </span>
                     </>
                   ) : (
                     <>
-                      <span>
-                        {SITE_CONFIG.payment.mode === "upi_qr"
-                          ? `Proceed to Pay via UPI / QR (${formatINR(finalTotal)})`
-                          : `Proceed to Pay (${formatINR(finalTotal)})`}
-                      </span>
-                      <ChevronRight className="h-4 w-4" />
+                      {finalTotal === 0 && walletDeduction > 0 ? (
+                        <span>
+                          <span className="sm:hidden">Pay with Wallet ({formatINR(0)})</span>
+                          <span className="hidden sm:inline">Confirm Booking Using Wallet ({formatINR(0)})</span>
+                        </span>
+                      ) : SITE_CONFIG.payment.mode === "upi_qr" ? (
+                        <span>
+                          <span className="sm:hidden">Pay {formatINR(finalTotal)} via UPI</span>
+                          <span className="hidden sm:inline">Proceed to Pay via UPI / QR ({formatINR(finalTotal)})</span>
+                        </span>
+                      ) : (
+                        <span>
+                          <span className="sm:hidden">Pay {formatINR(finalTotal)}</span>
+                          <span className="hidden sm:inline">Proceed to Pay ({formatINR(finalTotal)})</span>
+                        </span>
+                      )}
+                      <ChevronRight className="h-4 w-4 shrink-0" />
                     </>
                   )}
                 </button>

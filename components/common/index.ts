@@ -9,3 +9,4 @@ export { default as ContinueBookingSection } from "./ContinueBookingSection";
 export { default as PoojaImageFallback } from "./PoojaImageFallback";
 export { default as PoojaImage } from "./PoojaImage";
 export { default as TempleImage } from "./TempleImage";
+export { default as BrandLogo } from "./BrandLogo";

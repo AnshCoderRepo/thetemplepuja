@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { withEventBookedSeats, isTempleActive, type Pooja, type Temple } from "@/lib/data";
+import { withEventBookedSeats, isTempleActive, getSradhaArpanCampaignSlug, type Pooja, type Temple, type SradhaArpanCampaign } from "@/lib/data";
 import {
   clearCatalogOverrides,
   getAllUsers,
+  getCatalogCacheRevision,
   getResolvedCatalog,
   getStandalonePackages,
   isValidSessionToken,
@@ -29,6 +30,7 @@ const SECTIONS: CatalogOverrideSection[] = [
   "testimonials",
   "faqs",
   "siteContent",
+  "sradhaArpanCampaigns",
 ];
 
 function bearerToken(req: NextRequest): string | null {
@@ -43,6 +45,7 @@ let cachedPublicPayload: any = null;
 let cachedPublicTimestamp = 0;
 let cachedAdminPayload: any = null;
 let cachedAdminTimestamp = 0;
+let cachedRevision = -1;
 const CATALOG_CACHE_TTL_MS = 60 * 1000; // 60 seconds
 
 function invalidateCatalogApiCache(): void {
@@ -50,6 +53,7 @@ function invalidateCatalogApiCache(): void {
   cachedPublicTimestamp = 0;
   cachedAdminPayload = null;
   cachedAdminTimestamp = 0;
+  cachedRevision = -1;
 }
 
 export async function GET(req: NextRequest) {
@@ -60,7 +64,8 @@ export async function GET(req: NextRequest) {
     isAdmin || url.searchParams.get("admin") === "1" || url.searchParams.get("all") === "1";
 
   const now = Date.now();
-  if (includeInactive && cachedAdminPayload && now - cachedAdminTimestamp < CATALOG_CACHE_TTL_MS) {
+  const currentRev = getCatalogCacheRevision();
+  if (includeInactive && cachedAdminPayload && cachedRevision === currentRev && now - cachedAdminTimestamp < CATALOG_CACHE_TTL_MS) {
     return NextResponse.json(cachedAdminPayload, {
       headers: {
         "Cache-Control": "private, no-cache, no-store, must-revalidate",
@@ -68,7 +73,7 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  if (!includeInactive && cachedPublicPayload && now - cachedPublicTimestamp < CATALOG_CACHE_TTL_MS) {
+  if (!includeInactive && cachedPublicPayload && cachedRevision === currentRev && now - cachedPublicTimestamp < CATALOG_CACHE_TTL_MS) {
     return NextResponse.json(cachedPublicPayload, {
       headers: {
         "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
@@ -106,6 +111,14 @@ export async function GET(req: NextRequest) {
   const siteContent = catalog.siteContent
     ? {
         ...catalog.siteContent,
+        sradhaArpan: catalog.siteContent.sradhaArpan
+          ? {
+              ...catalog.siteContent.sradhaArpan,
+              bannerImage:
+                registerDataUrl(catalog.siteContent.sradhaArpan.bannerImage) ||
+                catalog.siteContent.sradhaArpan.bannerImage,
+            }
+          : undefined,
         footer: catalog.siteContent.footer
           ? {
               ...catalog.siteContent.footer,
@@ -124,6 +137,13 @@ export async function GET(req: NextRequest) {
       }
     : undefined;
 
+  const allSradhaArpanCampaigns = (catalog.sradhaArpanCampaigns || []).map((c) => ({
+    ...c,
+    image: registerDataUrl(c.image) || c.image,
+    images: c.images?.map((img) => registerDataUrl(img) || img),
+  }));
+  const publicSradhaArpanCampaigns = allSradhaArpanCampaigns.filter((c) => c.active !== false);
+
   const publicPayload = {
     ...catalog,
     siteContent: siteContent || catalog.siteContent,
@@ -131,6 +151,7 @@ export async function GET(req: NextRequest) {
     allTemples,
     poojas,
     packages: activePackages,
+    sradhaArpanCampaigns: publicSradhaArpanCampaigns,
     events: withEventBookedSeats(catalog.events, bookings),
   };
 
@@ -141,6 +162,7 @@ export async function GET(req: NextRequest) {
     allTemples,
     poojas,
     packages: allPackages,
+    sradhaArpanCampaigns: allSradhaArpanCampaigns,
     events: withEventBookedSeats(catalog.events, bookings),
   };
 
@@ -148,6 +170,7 @@ export async function GET(req: NextRequest) {
   cachedPublicTimestamp = now;
   cachedAdminPayload = adminPayload;
   cachedAdminTimestamp = now;
+  cachedRevision = currentRev;
 
   if (includeInactive) {
     return NextResponse.json(adminPayload, {
@@ -298,6 +321,45 @@ export async function POST(req: NextRequest) {
     }).filter((b: any) => b.title && b.slug);
   }
 
+  // Validate and sanitize sradhaArpanCampaigns if provided
+  if (Array.isArray(overrides.sradhaArpanCampaigns)) {
+    overrides.sradhaArpanCampaigns = (overrides.sradhaArpanCampaigns as SradhaArpanCampaign[])
+      .map((c) => {
+        const cleanTitle = String(c.title || "").trim();
+        const cleanSlug = getSradhaArpanCampaignSlug({
+          slug: c.slug,
+          id: c.id,
+          title: cleanTitle,
+        });
+        const cleanImages = Array.isArray(c.images)
+          ? Array.from(
+              new Set(
+                c.images
+                  .map((img) => String(img || "").trim())
+                  .filter(Boolean)
+                  .map((img) => registerDataUrl(img) || img)
+              )
+            )
+          : undefined;
+        return {
+          ...c,
+          id: String(c.id || `arpan-${cleanSlug}-${Date.now().toString(36)}`).trim(),
+          slug: cleanSlug,
+          title: cleanTitle,
+          image: c.image ? registerDataUrl(c.image) || c.image : undefined,
+          images: cleanImages && cleanImages.length > 0 ? cleanImages : undefined,
+          active: c.active !== false,
+          offeringIds: Array.isArray(c.offeringIds)
+            ? Array.from(new Set(c.offeringIds.map((oid) => String(oid).trim()).filter(Boolean)))
+            : [],
+          createdAt: c.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      })
+      .filter((c) => c.title && c.slug)
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+  }
+
   // Validate and sanitize faqs if provided
   if (Array.isArray(overrides.faqs)) {
     overrides.faqs = overrides.faqs
@@ -347,6 +409,8 @@ export async function POST(req: NextRequest) {
     revalidatePath("/blog/[slug]", "page");
     revalidatePath("/temples");
     revalidatePath("/temples/[slug]", "page");
+    revalidatePath("/sradha-arpan");
+    revalidatePath("/sradha-arpan/[slug]", "page");
   } catch {
     // Ignore during test/standalone execution
   }

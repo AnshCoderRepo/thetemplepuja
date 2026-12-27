@@ -12,7 +12,6 @@ import {
   Images,
   KeyRound,
   Layers,
-  LogOut,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -29,11 +28,12 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "analytics", label: "Analytics Dashboard", icon: BarChart3, group: "Overview" },
   { id: "poojas", label: "Puja Catalog", icon: Flame, group: "Management" },
   { id: "packages", label: "Packages & Seva Tiers", icon: Package, group: "Management" },
-  { id: "addons", label: "Puja Add-ons", icon: Layers, group: "Management" },
+  { id: "addons", label: "Sradha Arpan & Add-ons", icon: Layers, group: "Management" },
   { id: "festivals", label: "Festivals & Events", icon: Sparkles, group: "Management" },
   { id: "temples", label: "Temples", icon: Building2, group: "Management" },
   { id: "blogs", label: "Blog Articles", icon: BookOpen, group: "Management" },
   { id: "gallery", label: "Our Gallery", icon: Images, group: "Management" },
+  { id: "testimonials", label: "Reviews & Feedback", icon: MessageSquareQuote, group: "Community" },
   { id: "faq", label: "FAQ Manager", icon: HelpCircle, group: "Content & CMS" },
   { id: "cms", label: "Website Content (CMS)", icon: LayoutTemplate, group: "Content & CMS" },
   { id: "chatbot", label: "AI Chatbot Training", icon: Bot, group: "Management" },
@@ -41,7 +41,6 @@ export const NAV_ITEMS: NavItem[] = [
   { id: "orders", label: "All Orders & Payments", icon: ShoppingBag, group: "Orders & Sevas" },
   { id: "refunds", label: "Refund Approvals", icon: RotateCcw, group: "Orders & Sevas" },
   { id: "devotees", label: "Devotee Profiles", icon: Users, group: "Community" },
-  { id: "testimonials", label: "User Feedback & Reviews", icon: MessageSquareQuote, group: "Community" },
   { id: "coupons", label: "Coupons", icon: Gift, group: "Settings" },
   { id: "account", label: "Admin Account & Settings", icon: KeyRound, group: "Settings" },
 ];
@@ -59,20 +58,18 @@ interface AdminSidebarProps {
   currentTab: AdminTab;
   onTabSelect: (tab: AdminTab) => void;
   adminEmail: string;
-  onLogout: () => void;
 }
 
 export default function AdminSidebar({
   currentTab,
   onTabSelect,
   adminEmail,
-  onLogout,
 }: AdminSidebarProps) {
   return (
-    <div className="flex h-full flex-col justify-between p-4">
-      <div className="space-y-6">
+    <div className="flex h-full min-h-0 flex-col justify-between p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         {/* Brand Logo */}
-        <div className="flex items-center gap-3 px-2 pt-1 pb-3 border-b border-saffron-100/80">
+        <div className="flex shrink-0 items-center gap-3 px-2 pt-1 pb-3 border-b border-saffron-100/80">
           <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-saffron-500 to-saffron-600 text-xl font-bold text-white shadow-md shadow-saffron-500/20">
             🪔
           </span>
@@ -88,7 +85,7 @@ export default function AdminSidebar({
         </div>
 
         {/* Navigation List */}
-        <nav className="space-y-1">
+        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto pr-1">
           {NAV_ITEMS.map((item) => {
             const isSelected = currentTab === item.id;
             const Icon = item.icon;
@@ -112,7 +109,7 @@ export default function AdminSidebar({
       </div>
 
       {/* Bottom Profile & Logout */}
-      <div className="space-y-2 pt-4 border-t border-saffron-100/80">
+      <div className="shrink-0 space-y-2 pt-3 border-t border-saffron-100/80">
         <Link
           href="/"
           target="_blank"
@@ -122,25 +119,16 @@ export default function AdminSidebar({
           <ExternalLink className="h-3.5 w-3.5" />
         </Link>
 
-        <div className="flex items-center justify-between rounded-2xl bg-cream/40 p-2.5 border border-saffron-100">
-          <div className="flex items-center gap-2.5 truncate">
+        <div className="flex items-center rounded-2xl bg-cream/40 p-2.5 border border-saffron-100">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-saffron-200 text-xs font-bold text-saffron-800">
               {initials(adminEmail || "Admin")}
             </div>
-            <div className="truncate">
+            <div className="min-w-0">
               <div className="text-[11px] font-bold text-ink leading-tight">Admin User</div>
-              <div className="text-[10px] text-ink-soft/70 truncate max-w-[110px]">{adminEmail}</div>
+              <div className="text-[10px] text-ink-soft/70 truncate">{adminEmail}</div>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onLogout}
-            className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 transition-colors"
-            title="Sign Out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
         </div>
       </div>
     </div>

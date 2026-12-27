@@ -8,17 +8,17 @@ export const stats = [
 ];
 
 export const heroCtas = [
-  { label: "Book Pooja", href: "/book/form", primary: true },
-  { label: "Explore Poojas", href: "#poojas" },
+  { label: "Book Pooja", href: "/book", primary: true },
+  { label: "Explore Poojas", href: "/puja" },
 ];
 
 export const navLinks = [
-  { label: "Home", href: "#home" },
-  { label: "Poojas", href: "#poojas" },
-  { label: "Why Us", href: "#why-us" },
-  { label: "Reviews", href: "#testimonials" },
-  { label: "FAQ", href: "#faq" },
-  { label: "Contact", href: "#contact" },
+  { label: "Home", href: "/" },
+  { label: "Poojas", href: "/puja" },
+  { label: "Why Us", href: "/#why-us" },
+  { label: "Reviews", href: "/#testimonials" },
+  { label: "FAQ", href: "/#faq" },
+  { label: "Contact", href: "/contact" },
 ];
 
 // Upcoming events are scheduled relative to today so the feed never shows stale/past dates.
@@ -325,7 +325,7 @@ export const defaultFestivals: FestivalEvent[] = [
     hindiSecondaryCtaText: "सभी पूजाएं देखें",
     teluguSecondaryCtaText: "అన్ని పూజలు చూడండి",
     tamilSecondaryCtaText: "அனைத்து பூஜைகளையும் காண்க",
-    secondaryCtaLink: "#poojas",
+    secondaryCtaLink: "/puja",
     priority: 1,
     active: true,
   },
@@ -368,7 +368,7 @@ export const defaultFestivals: FestivalEvent[] = [
     hindiSecondaryCtaText: "सभी पूजाएं देखें",
     teluguSecondaryCtaText: "అన్ని పూజలు చూడండి",
     tamilSecondaryCtaText: "அனைத்து பூஜைகளையும் காண்க",
-    secondaryCtaLink: "#poojas",
+    secondaryCtaLink: "/puja",
     priority: 2,
     active: true,
   },
@@ -411,7 +411,7 @@ export const defaultFestivals: FestivalEvent[] = [
     hindiSecondaryCtaText: "सभी पूजाएं देखें",
     teluguSecondaryCtaText: "అన్ని పూజలు చూడండి",
     tamilSecondaryCtaText: "அனைத்து பூஜைகளையும் காண்க",
-    secondaryCtaLink: "#poojas",
+    secondaryCtaLink: "/puja",
     priority: 3,
     active: true,
   },
@@ -781,84 +781,7 @@ export interface Testimonial {
   active?: boolean;
 }
 
-export const testimonials: Testimonial[] = [
-  {
-    id: "testi-1",
-    name: "Priya Sharma",
-    hindiName: "प्रिया शर्मा",
-    teluguName: "ప్రియా శర్మ",
-    tamilName: "பிரியா சர்மா",
-    location: "Mumbai, Maharashtra",
-    hindiLocation: "मुंबई, महाराष्ट्र",
-    teluguLocation: "ముంబై, మహారాష్ట్ర",
-    tamilLocation: "மும்பை, மகாராஷ்டிரா",
-    rating: 5,
-    text: "Booked Griha Pravesh pooja for our new home. The pandit ji was extremely knowledgeable and the rituals were performed exactly as per scriptures. The video recording was a blessing for our family abroad!",
-    hindiText: "हमारे नए घर के लिए गृह प्रवेश पूजा बुक की थी। पंडित जी अत्यंत विद्वान थे और सभी अनुष्ठान शास्त्रों के अनुसार संपन्न कराए गए। विदेश में रह रहे हमारे परिवार के लिए वीडियो रिकॉर्डिंग एक बड़ा आशीर्वाद रही!",
-    teluguText: "మా కొత్త ఇంటి కోసం గృహప్రవేశ పూజను బుక్ చేశాము. పండిట్ జీ వేద విధానాల ప్రకారం ఎంతో పవిత్రంగా పూజ జరిపించారు. విదేశాల్లో ఉన్న మా బంధువులకు వీడియో రికార్డింగ్ గొప్ప అనుభూతినిచ్చింది!",
-    tamilText: "எங்கள் புதிய இல்லத்திற்கான கிரகப்பிரவேச பூஜையை பதிவு செய்தோம். பண்டிதர் சாஸ்திர முறைப்படி மிகச் சிறப்பாக நடத்தினார். வெளிநாட்டில் உள்ள எங்கள் குடும்பத்திற்கு வீடியோ பதிவு பெரும் வரப்பிரசாதமாக அமைந்தது!",
-    avatar: "PS",
-    color: "from-rose-400 to-pink-600",
-    active: true,
-  },
-  {
-    id: "testi-2",
-    name: "Rajesh Kumar",
-    hindiName: "राजेश कुमार",
-    teluguName: "రాజేష్ కుమార్",
-    tamilName: "ராஜேஷ் குமார்",
-    location: "New Delhi",
-    hindiLocation: "नई दिल्ली",
-    teluguLocation: "న్యూఢిల్లీ",
-    tamilLocation: "புது தில்லி",
-    rating: 5,
-    text: "The HD video recording of our pooja was an unforgettable experience. The clarity was excellent and the booking process took less than 2 minutes. Truly blessed!",
-    hindiText: "हमारी पूजा की HD वीडियो रिकॉर्डिंग एक अविस्मरणीय अनुभव था। स्पष्टता बहुत बेहतरीन थी और बुकिंग प्रक्रिया में 2 मिनट से भी कम समय लगा। सचमुच प्रभु की कृपा मिली!",
-    teluguText: "మా పూజ యొక్క HD వీడియో రికార్డింగ్ అద్భుతమైన అనుభవం. స్పష్టత ఎంతో బాగుంది మరియు బుకింగ్ ప్రక్రియ 2 నిమిషాల్లో పూర్తయింది. నిజంగా దైవానుగ్రహం!",
-    tamilText: "எங்கள் பூஜையின் HD வீடியோ பதிவு மறக்க முடியாத அனுபவமாக இருந்தது. தரம் மிகச் சிறப்பாக இருந்தது, 2 நிமிடங்களில் பதிவு முடிந்தது. மெய்யாகவே பாக்கியம் பெற்றோம்!",
-    avatar: "RK",
-    color: "from-saffron-400 to-orange-600",
-    active: true,
-  },
-  {
-    id: "testi-3",
-    name: "Anita Deshmukh",
-    hindiName: "अनीता देशमुख",
-    teluguName: "అనితా దేశ్‌ముఖ్",
-    tamilName: "அனிதா தேஷ்முக்",
-    location: "Pune, Maharashtra",
-    hindiLocation: "पुणे, महाराष्ट्र",
-    teluguLocation: "పూణే, మహారాష్ట్ర",
-    tamilLocation: "புனே, மகாராஷ்டிரா",
-    rating: 5,
-    text: "Ordered the Satyanarayan pooja kit — it arrived within 3 days, beautifully packed and blessed. The WhatsApp confirmation and reminders are a very thoughtful touch.",
-    hindiText: "सत्यनारायण पूजा किट मंगवाई थी — 3 दिनों के भीतर सुंदर पैकिंग और आशीर्वाद के साथ पहुँच गई। व्हाट्सएप पर पुष्टि और अनुष्ठान के रिमाइंडर बहुत ही सुविधाजनक हैं।",
-    teluguText: "సత్యనారాయణ పూజా కిట్ ఆర్డర్ చేశాను — 3 రోజుల్లో పవిత్రంగా ప్యాక్ చేసి అందింది. వాట్సాప్ నిర్ధారణ మరియు రిమైండర్లు ఎంతో ఉపయోగపడ్డాయి.",
-    tamilText: "சத்யநாராயண பூஜை கிட் ஆர்டர் செய்தேன் — 3 நாட்களில் அழகாக பேக் செய்யப்பட்டு ஆசீர்வதிக்கப்பட்டு வந்தது. வாட்ஸ்அப் உறுதிப்படுத்தல் மிகவும் பயனுள்ளதாக இருந்தது.",
-    avatar: "AD",
-    color: "from-emerald-400 to-teal-600",
-    active: true,
-  },
-  {
-    id: "testi-4",
-    name: "Vikram Singh",
-    hindiName: "विक्रम सिंह",
-    teluguName: "విక్రమ్ సింగ్",
-    tamilName: "விக்ரம் சிங்",
-    location: "Jaipur, Rajasthan",
-    hindiLocation: "जयपुर, राजस्थान",
-    teluguLocation: "జైపూర్, రాజస్థాన్",
-    tamilLocation: "ஜெய்ப்பூர், ராஜஸ்தான்",
-    rating: 5,
-    text: "Booked Navgraha Shanti for our family — the pandit ji explained every step and the havan was performed flawlessly. The video recording let our relatives abroad join in the blessings.",
-    hindiText: "हमारे परिवार के लिए नवग्रह शांति पूजा बुक की थी — पंडित जी ने हर चरण को समझाया और हवन विधिपूर्वक संपन्न हुआ। वीडियो रिकॉर्डिंग से विदेश में रह रहे रिश्तेदार भी शामिल हो सके।",
-    teluguText: "మా కుటుంబం కోసం నవగ్రహ శాంతి పూజ బుక్ చేశాము — పండిట్ జీ ప్రతి విధిని వివరించారు మరియు హవనం నిష్కళంకముగా జరిగింది. వీడియో రికార్డింగ్ విదేశీ బంధువులకు ఎంతగానో నచ్చింది.",
-    tamilText: "எங்கள் குடும்பத்திற்காக நவகிரக சாந்தி பூஜை பதிவு செய்தோம் — பண்டிதர் ஒவ்வொரு படியையும் விளக்கி யாகத்தை சிறப்பாக நடத்தினார். வெளிநாட்டு உறவினர்களும் இதில் பங்கேற்க முடிந்தது.",
-    avatar: "VS",
-    color: "from-indigo-400 to-purple-600",
-    active: true,
-  },
-];
+export const testimonials: Testimonial[] = [];
 
 export function getLocalizedTestimonialText(t: Testimonial, locale?: string): string {
   if (locale === "hi" && t.hindiText) return t.hindiText;
@@ -1047,8 +970,15 @@ export interface Addon {
   hindiName?: string;
   teluguName?: string;
   tamilName?: string;
+  details?: string;
+  hindiDetails?: string;
+  teluguDetails?: string;
+  tamilDetails?: string;
   description: string;
   fullDescription?: string;
+  hindiFullDescription?: string;
+  teluguFullDescription?: string;
+  tamilFullDescription?: string;
   hindiDescription?: string;
   teluguDescription?: string;
   tamilDescription?: string;
@@ -1061,10 +991,14 @@ export interface Addon {
   teluguCategory?: string;
   tamilCategory?: string;
   image?: string;
+  images?: string[];
   type?: "chadhava" | "addon";
   badge?: string;
   hindiBadge?: string;
+  teluguBadge?: string;
+  tamilBadge?: string;
   assignedPoojaSlugs?: string[];
+  parentArpanSlugs?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -1090,9 +1024,21 @@ export function chadhavaToDefaultAddon(c: ChadhavaOffering): Addon {
     teluguCategory: c.teluguCategory,
     tamilCategory: c.tamilCategory,
     image: c.image,
+    images: c.images,
+    details: c.details,
+    hindiDetails: c.hindiDetails,
+    teluguDetails: c.teluguDetails,
+    tamilDetails: c.tamilDetails,
+    fullDescription: c.fullDescription,
+    hindiFullDescription: c.hindiFullDescription,
+    teluguFullDescription: c.teluguFullDescription,
+    tamilFullDescription: c.tamilFullDescription,
     type: c.type || "chadhava",
     badge: c.badge,
     hindiBadge: c.hindiBadge,
+    teluguBadge: c.teluguBadge,
+    tamilBadge: c.tamilBadge,
+    parentArpanSlugs: c.parentArpanSlugs,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   };
@@ -1104,8 +1050,15 @@ export interface ChadhavaOffering {
   hindiName?: string;
   teluguName?: string;
   tamilName?: string;
+  details?: string;
+  hindiDetails?: string;
+  teluguDetails?: string;
+  tamilDetails?: string;
   description: string;
   fullDescription?: string;
+  hindiFullDescription?: string;
+  teluguFullDescription?: string;
+  tamilFullDescription?: string;
   hindiDescription?: string;
   teluguDescription?: string;
   tamilDescription?: string;
@@ -1116,11 +1069,49 @@ export interface ChadhavaOffering {
   teluguCategory?: string;
   tamilCategory?: string;
   image?: string;
+  images?: string[];
   type?: "chadhava" | "addon";
   badge?: string;
   hindiBadge?: string;
   teluguBadge?: string;
   tamilBadge?: string;
+  parentArpanSlugs?: string[];
+}
+
+export interface SradhaArpanCampaign {
+  id: string;
+  slug: string;
+  title: string;
+  hindiTitle?: string;
+  teluguTitle?: string;
+  tamilTitle?: string;
+  badge?: string;
+  hindiBadge?: string;
+  teluguBadge?: string;
+  tamilBadge?: string;
+  details?: string;
+  hindiDetails?: string;
+  teluguDetails?: string;
+  tamilDetails?: string;
+  description: string;
+  hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
+  fullDescription?: string;
+  hindiFullDescription?: string;
+  teluguFullDescription?: string;
+  tamilFullDescription?: string;
+  ctaLabel?: string;
+  hindiCtaLabel?: string;
+  teluguCtaLabel?: string;
+  tamilCtaLabel?: string;
+  image?: string;
+  images?: string[];
+  emoji?: string;
+  active: boolean;
+  offeringIds: string[];
+  createdAt: string;
+  updatedAt?: string;
 }
 
 export const defaultChadhavaOfferings: ChadhavaOffering[] = [
@@ -1343,7 +1334,7 @@ export function getOtherAddons(): ChadhavaOffering[] {
   return defaultChadhavaOfferings.filter((c) => c.type === "addon");
 }
 
-export function getLocalizedOfferingBadge(offering: ChadhavaOffering, locale?: string): string {
+export function getLocalizedOfferingBadge(offering: ChadhavaOffering | Addon, locale?: string): string {
   if (locale === "hi" && offering.hindiBadge) return offering.hindiBadge;
   if (locale === "te" && offering.teluguBadge) return offering.teluguBadge;
   if (locale === "ta" && offering.tamilBadge) return offering.tamilBadge;
@@ -1354,18 +1345,166 @@ export function getChadhavaOffering(id: string): ChadhavaOffering | undefined {
   return defaultChadhavaOfferings.find((c) => c.id === id);
 }
 
-export function getLocalizedOfferingName(offering: ChadhavaOffering, locale?: string): string {
+function slugifyText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+export function getChadhavaSlug(item: { id?: string; _id?: string; name?: string }): string {
+  const raw = (item.id || item._id || item.name || "").trim();
+  const slug = slugifyText(raw);
+  return slug || encodeURIComponent(raw);
+}
+
+export function resolveChadhavaBySlug<
+  T extends { id?: string; _id?: string; name?: string; active?: boolean }
+>(slug: string, list: T[]): T | undefined {
+  const raw = decodeURIComponent(slug || "").trim();
+  const normalized = slugifyText(raw);
+  if (!raw && !normalized) return undefined;
+
+  return list.find((item) => {
+    const idStr = String(item.id || "").trim();
+    const oidStr = String(item._id || "").trim();
+    return (
+      idStr === raw ||
+      oidStr === raw ||
+      idStr.toLowerCase() === raw.toLowerCase() ||
+      oidStr.toLowerCase() === raw.toLowerCase() ||
+      (normalized && slugifyText(idStr) === normalized) ||
+      (normalized && slugifyText(oidStr) === normalized) ||
+      (normalized && item.name && slugifyText(item.name) === normalized)
+    );
+  });
+}
+
+export function getLocalizedOfferingName(offering: ChadhavaOffering | Addon, locale?: string): string {
   if (locale === "hi" && offering.hindiName) return offering.hindiName;
   if (locale === "te" && offering.teluguName) return offering.teluguName;
   if (locale === "ta" && offering.tamilName) return offering.tamilName;
   return offering.name;
 }
 
-export function getLocalizedOfferingDescription(offering: ChadhavaOffering, locale?: string): string {
+export function getLocalizedOfferingDescription(offering: ChadhavaOffering | Addon, locale?: string): string {
   if (locale === "hi" && offering.hindiDescription) return offering.hindiDescription;
   if (locale === "te" && offering.teluguDescription) return offering.teluguDescription;
   if (locale === "ta" && offering.tamilDescription) return offering.tamilDescription;
   return offering.description;
+}
+
+export function getLocalizedOfferingDetails(offering: ChadhavaOffering | Addon, locale?: string): string {
+  if (locale === "hi" && offering.hindiDetails) return offering.hindiDetails;
+  if (locale === "te" && offering.teluguDetails) return offering.teluguDetails;
+  if (locale === "ta" && offering.tamilDetails) return offering.tamilDetails;
+  return offering.details || "";
+}
+
+export function getLocalizedOfferingFullDescription(offering: ChadhavaOffering | Addon, locale?: string): string {
+  if (locale === "hi" && offering.hindiFullDescription) return offering.hindiFullDescription;
+  if (locale === "te" && offering.teluguFullDescription) return offering.teluguFullDescription;
+  if (locale === "ta" && offering.tamilFullDescription) return offering.tamilFullDescription;
+  return offering.fullDescription || getLocalizedOfferingDescription(offering, locale);
+}
+
+export function getLocalizedCampaignTitle(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiTitle) return campaign.hindiTitle;
+  if (locale === "te" && campaign.teluguTitle) return campaign.teluguTitle;
+  if (locale === "ta" && campaign.tamilTitle) return campaign.tamilTitle;
+  return campaign.title;
+}
+
+export function getLocalizedCampaignBadge(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiBadge) return campaign.hindiBadge;
+  if (locale === "te" && campaign.teluguBadge) return campaign.teluguBadge;
+  if (locale === "ta" && campaign.tamilBadge) return campaign.tamilBadge;
+  return campaign.badge || "";
+}
+
+export function getLocalizedCampaignDetails(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiDetails) return campaign.hindiDetails;
+  if (locale === "te" && campaign.teluguDetails) return campaign.teluguDetails;
+  if (locale === "ta" && campaign.tamilDetails) return campaign.tamilDetails;
+  return campaign.details || "";
+}
+
+export function getLocalizedCampaignDescription(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiDescription) return campaign.hindiDescription;
+  if (locale === "te" && campaign.teluguDescription) return campaign.teluguDescription;
+  if (locale === "ta" && campaign.tamilDescription) return campaign.tamilDescription;
+  return campaign.description || "";
+}
+
+export function getLocalizedCampaignFullDescription(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiFullDescription) return campaign.hindiFullDescription;
+  if (locale === "te" && campaign.teluguFullDescription) return campaign.teluguFullDescription;
+  if (locale === "ta" && campaign.tamilFullDescription) return campaign.tamilFullDescription;
+  return campaign.fullDescription || getLocalizedCampaignDescription(campaign, locale);
+}
+
+export function getLocalizedCampaignCta(campaign: SradhaArpanCampaign, locale?: string): string {
+  if (locale === "hi" && campaign.hindiCtaLabel) return campaign.hindiCtaLabel;
+  if (locale === "te" && campaign.teluguCtaLabel) return campaign.teluguCtaLabel;
+  if (locale === "ta" && campaign.tamilCtaLabel) return campaign.tamilCtaLabel;
+  return campaign.ctaLabel || "";
+}
+
+export function getSradhaArpanCampaignSlug(campaign: { slug?: string; id?: string; title?: string }): string {
+  const raw = (campaign.slug || campaign.id || campaign.title || "").trim();
+  const normalized = slugifyText(raw);
+  return normalized || encodeURIComponent(raw);
+}
+
+export function resolveSradhaArpanCampaignBySlug(
+  slug: string,
+  campaigns: SradhaArpanCampaign[]
+): SradhaArpanCampaign | undefined {
+  const raw = decodeURIComponent(slug || "").trim();
+  const normalized = slugifyText(raw);
+  if (!raw && !normalized) return undefined;
+
+  return campaigns.find((c) => {
+    const cSlug = String(c.slug || "").trim();
+    const cId = String(c.id || "").trim();
+    return (
+      cSlug === raw ||
+      cId === raw ||
+      cSlug.toLowerCase() === raw.toLowerCase() ||
+      cId.toLowerCase() === raw.toLowerCase() ||
+      (normalized && slugifyText(cSlug) === normalized) ||
+      (normalized && slugifyText(cId) === normalized) ||
+      (normalized && c.title && slugifyText(c.title) === normalized)
+    );
+  });
+}
+
+export function getOfferingsForSradhaArpan<T extends { id?: string; _id?: string; active?: boolean; parentArpanSlugs?: string[] }>(
+  campaign: SradhaArpanCampaign,
+  allAddons: T[]
+): T[] {
+  const idSet = new Set((campaign.offeringIds || []).map((v) => String(v).trim()).filter(Boolean));
+  const cSlug = getSradhaArpanCampaignSlug(campaign).toLowerCase();
+  const cId = String(campaign.id || "").trim().toLowerCase();
+
+  return allAddons
+    .filter((a) => {
+      if (a.active === false) return false;
+      const aid = String(a.id || "").trim();
+      const aoid = String(a._id || "").trim();
+      if ((aid && idSet.has(aid)) || (aoid && idSet.has(aoid))) {
+        return true;
+      }
+      if (Array.isArray(a.parentArpanSlugs)) {
+        return a.parentArpanSlugs.some((p) => {
+          const norm = p.trim().toLowerCase();
+          return norm === cSlug || (cId && norm === cId);
+        });
+      }
+      return false;
+    });
 }
 
 export function getLocalizedOfferingCategory(offering: ChadhavaOffering, locale?: string): string {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { isValidSessionToken } from "@/lib/server-store";
 import {
+  createFeedback,
   getAdminFeedback,
   updateFeedbackItem,
   deleteFeedbackItem,
@@ -57,6 +58,93 @@ export async function GET(req: NextRequest) {
 }
 
 /**
+ * POST /api/admin/feedback
+ * Admin endpoint: Writes a new review directly into the unified feedbacks DB.
+ */
+export async function POST(req: NextRequest) {
+  const token = extractToken(req);
+  if (!(await isValidSessionToken(token))) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const { name, location, message, rating, status, isFeatured } = body as {
+      name?: unknown;
+      location?: unknown;
+      message?: unknown;
+      rating?: unknown;
+      status?: unknown;
+      isFeatured?: unknown;
+    };
+
+    if (typeof name !== "string" || name.trim().length < 2) {
+      return NextResponse.json(
+        { success: false, error: "Devotee name is required (at least 2 characters)." },
+        { status: 400 }
+      );
+    }
+
+    if (typeof message !== "string" || message.trim().length < 5) {
+      return NextResponse.json(
+        { success: false, error: "Review message is required (at least 5 characters)." },
+        { status: 400 }
+      );
+    }
+
+    const ratingNum = Number(rating ?? 5);
+    if (isNaN(ratingNum) || ratingNum < 1 || ratingNum > 5) {
+      return NextResponse.json(
+        { success: false, error: "Rating must be between 1 and 5." },
+        { status: 400 }
+      );
+    }
+
+    const statusVal: FeedbackStatus =
+      status === "pending" || status === "rejected" || status === "approved"
+        ? status
+        : "approved";
+
+    const created = await createFeedback({
+      name: name.trim(),
+      location: typeof location === "string" && location.trim() ? location.trim() : undefined,
+      message: message.trim(),
+      rating: Math.round(ratingNum),
+      status: statusVal,
+      isFeatured: Boolean(isFeatured),
+      source: "admin",
+    });
+
+    try {
+      revalidatePath("/", "page");
+      revalidatePath("/", "layout");
+    } catch {
+      // pass
+    }
+
+    broadcastRealtime({
+      type: "feedback_updated",
+      section: "feedback",
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: created,
+        message: "Review added successfully.",
+      },
+      { status: 201 }
+    );
+  } catch (err: unknown) {
+    console.error("[Admin Feedback POST Error]:", err);
+    return NextResponse.json(
+      { success: false, error: "Failed to add review." },
+      { status: 500 }
+    );
+  }
+}
+
+/**
  * PATCH /api/admin/feedback
  * Admin endpoint: Approve, reject, feature/unfeature, or edit feedback contents.
  */
@@ -68,11 +156,12 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const body = await req.json().catch(() => ({}));
-    const { id, status, isFeatured, name, message, rating } = body as {
+    const { id, status, isFeatured, name, location, message, rating } = body as {
       id?: unknown;
       status?: unknown;
       isFeatured?: unknown;
       name?: unknown;
+      location?: unknown;
       message?: unknown;
       rating?: unknown;
     };
@@ -88,6 +177,7 @@ export async function PATCH(req: NextRequest) {
       status: typeof status === "string" ? (status as FeedbackStatus) : undefined,
       isFeatured: typeof isFeatured === "boolean" ? isFeatured : undefined,
       name: typeof name === "string" ? name : undefined,
+      location: typeof location === "string" ? location : undefined,
       message: typeof message === "string" ? message : undefined,
       rating: typeof rating === "number" ? rating : undefined,
     });

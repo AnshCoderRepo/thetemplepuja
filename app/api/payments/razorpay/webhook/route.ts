@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHmac } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { normalizeToE164 } from "@/lib/phone";
 import {
   findUserByPhone,
@@ -8,8 +8,11 @@ import {
   recordWebhookEvent,
   saveOrder,
   addDevoteeEntitlement,
+  upsertUserBooking,
 } from "@/lib/server-store";
 import { sendCapiPurchaseEvent } from "@/lib/meta-capi";
+import { notifyBookingConfirmed, receiptUrlFor } from "@/lib/whatsapp";
+import { sendBookingReceiptEmail } from "@/lib/email";
 
 import type { UserProfile } from "@/lib/storage";
 
@@ -31,13 +34,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
 
-  // 1. Signature Verification
-  if (webhookSecret && signature) {
+  // 1. Signature Verification (enforced whenever a webhook/secret is configured)
+  if (webhookSecret) {
+    if (!signature) {
+      return NextResponse.json({ error: "Missing webhook signature" }, { status: 401 });
+    }
     const expectedSignature = createHmac("sha256", webhookSecret)
       .update(rawBody)
       .digest("hex");
 
-    if (expectedSignature !== signature) {
+    const sigBuf = Buffer.from(signature, "utf8");
+    const expectedBuf = Buffer.from(expectedSignature, "utf8");
+    if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
       console.warn("[razorpay-webhook] signature mismatch rejected");
       return NextResponse.json({ error: "Invalid webhook signature" }, { status: 400 });
     }
@@ -115,6 +123,59 @@ export async function POST(req: NextRequest) {
       };
 
       await addDevoteeEntitlement(customerPhone, entitlement);
+
+      // Reconcile any matching pending booking on the devotee profile -> confirmed
+      const matchingBooking = user.bookings?.find(
+        (b) =>
+          (orderId && b.razorpayOrderId === orderId) ||
+          (notes?.bookingId && b.bookingId === notes.bookingId)
+      );
+      if (matchingBooking && matchingBooking.status !== "confirmed") {
+        const reconciledBooking = {
+          ...matchingBooking,
+          status: "confirmed" as const,
+          paymentMethod: "razorpay" as const,
+          razorpayOrderId: orderId || matchingBooking.razorpayOrderId,
+          razorpayPaymentId: paymentId || matchingBooking.razorpayPaymentId,
+          paidAt: matchingBooking.paidAt || new Date().toISOString(),
+        };
+        await upsertUserBooking({
+          phone: user.phone,
+          name: user.name,
+          gotra: user.gotra,
+          city: user.city,
+          email: user.email,
+          booking: reconciledBooking,
+        });
+        const host = req.headers.get("host");
+        const url = receiptUrlFor(host, reconciledBooking.bookingId, user.phone);
+        notifyBookingConfirmed({
+          bookingId: reconciledBooking.bookingId,
+          poojaTitle: reconciledBooking.poojaTitle,
+          name: user.name,
+          phone: user.phone,
+          date: reconciledBooking.date,
+          time: reconciledBooking.time,
+          amount: reconciledBooking.amount,
+          discount: reconciledBooking.discount ?? 0,
+          couponCode: reconciledBooking.couponCode ?? null,
+          paymentMethod: "razorpay",
+          receiptUrl: url,
+        });
+        void sendBookingReceiptEmail({
+          bookingId: reconciledBooking.bookingId,
+          receiptNumber: reconciledBooking.receiptNumber,
+          poojaTitle: reconciledBooking.poojaTitle,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          date: reconciledBooking.date,
+          time: reconciledBooking.time,
+          amount: reconciledBooking.amount,
+          paymentMethod: "razorpay",
+          receiptUrl: url,
+        }).catch(() => {});
+      }
 
       // Save order record
       await saveOrder({

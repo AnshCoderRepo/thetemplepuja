@@ -6,8 +6,10 @@ import type {
   Temple,
   UpcomingEventSpec,
   Testimonial,
+  SradhaArpanCampaign,
 } from "@/lib/data";
 import type { PlatformSettings } from "@/lib/chatbot-types";
+import type { SiteContent } from "@/lib/cms-types";
 
 export interface ResolvedCatalog {
   poojas: Pooja[];
@@ -18,7 +20,9 @@ export interface ResolvedCatalog {
   temples: Temple[];
   allTemples?: Temple[];
   platformSettings?: PlatformSettings;
+  siteContent?: SiteContent;
   testimonials?: Testimonial[];
+  sradhaArpanCampaigns?: SradhaArpanCampaign[];
 }
 
 export type CatalogSection =
@@ -28,4 +32,5 @@ export type CatalogSection =
   | "coupons"
   | "poojaDates"
   | "temples"
-  | "testimonials";
+  | "testimonials"
+  | "sradhaArpanCampaigns";

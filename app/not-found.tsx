@@ -2,16 +2,12 @@
 
 import Link from "next/link";
 import { useI18n } from "@/components/providers";
-import { LanguageToggle } from "@/components/common";
 
 export default function NotFound() {
   const { t } = useI18n();
 
   return (
     <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
-      <div className="mb-6">
-        <LanguageToggle />
-      </div>
 
       {/* Decorative emoji */}
       <span className="text-6xl">🕉️</span>

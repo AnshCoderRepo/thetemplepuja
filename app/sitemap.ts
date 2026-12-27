@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { SITE_CONFIG } from "@/lib/config";
 import { getResolvedCatalog } from "@/lib/server-store";
 import { isPoojaActive, isTempleActive, isDemoSlug } from "@/lib/data";
 import { activeBlogPosts } from "@/lib/blog-data";
@@ -29,6 +30,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "daily",
       priority: 0.9,
     },
+    {
+      url: `${SITE_URL}/puja`,
+      lastModified,
+      changeFrequency: "daily",
+      priority: 0.9,
+    },
+    ...(SITE_CONFIG.features.showSradhaArpan
+      ? [
+          {
+            url: `${SITE_URL}/sradha-arpan`,
+            lastModified,
+            changeFrequency: "weekly" as const,
+            priority: 0.85,
+          },
+        ]
+      : []),
     {
       url: `${SITE_URL}/temples`,
       lastModified,

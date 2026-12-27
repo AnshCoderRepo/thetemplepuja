@@ -181,7 +181,11 @@ function formatBotText(text: string) {
   });
 }
 
-export default function AIGuide() {
+interface AIGuideProps {
+  hasStickyBottomBar?: boolean;
+}
+
+export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
   const { locale } = useI18n();
   const guideConfig = LOCALIZED_GUIDE_CONFIG[locale] || LOCALIZED_GUIDE_CONFIG.en;
 
@@ -196,7 +200,6 @@ export default function AIGuide() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -228,20 +231,20 @@ export default function AIGuide() {
 
   useEffect(() => {
     setMounted(true);
-    const onScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
 
     const handleOpenAiGuide = () => {
+      window.dispatchEvent(new CustomEvent("close-chat-widget"));
       setOpen(true);
     };
+    const handleOpenChatWidget = () => {
+      setOpen(false);
+    };
     window.addEventListener("open-ai-guide", handleOpenAiGuide);
+    window.addEventListener("open-chat-widget", handleOpenChatWidget);
 
     return () => {
-      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("open-ai-guide", handleOpenAiGuide);
+      window.removeEventListener("open-chat-widget", handleOpenChatWidget);
     };
   }, []);
 
@@ -294,6 +297,7 @@ export default function AIGuide() {
       const next = !prev;
       if (next) {
         window.dispatchEvent(new CustomEvent("close-mobile-menu"));
+        window.dispatchEvent(new CustomEvent("close-chat-widget"));
       }
       return next;
     });
@@ -367,39 +371,42 @@ export default function AIGuide() {
   const whatsappSupportUrl = getWhatsAppUrl();
 
   return (
-    <div className="relative flex items-center select-none shrink-0">
-      {/* ─── Integrated Navbar Launcher Button ─── */}
+    <div className="relative flex items-center select-none shrink-0 pointer-events-auto">
+      {/* ─── Floating Bottom-Right AI Launcher Button ─── */}
       <button
         ref={buttonRef}
+        id="floating-ai-guide-btn"
         type="button"
         onClick={toggleOpen}
         aria-expanded={open}
         aria-label="Ask Pandit AI Guide"
         title="Ask Pandit AI Guide"
-        className="group relative flex h-9 w-9 sm:h-10 sm:w-10 md:h-11 md:w-11 items-center justify-center rounded-full border border-amber-300/70 bg-gradient-to-tr from-saffron-600 via-amber-500 to-saffron-500 text-white shadow-md shadow-saffron-500/25 transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-saffron-500/35 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 active:scale-95 shrink-0"
+        className="group relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full border-2 border-white/40 bg-gradient-to-tr from-saffron-600 via-amber-500 to-saffron-500 text-white shadow-xl shadow-saffron-500/35 transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-saffron-500/45 focus:outline-none focus-visible:ring-4 focus-visible:ring-saffron-400 active:scale-95 shrink-0 cursor-pointer touch-manipulation"
       >
         {/* Subtle pulsating glow */}
         <span className="absolute -inset-0.5 -z-10 rounded-full bg-gradient-to-r from-saffron-400 to-amber-300 opacity-60 blur-xs transition-opacity duration-300 group-hover:opacity-100 animate-pulse" />
 
         {/* Active online green status indicator */}
-        <span className="absolute -top-0.5 -right-0.5 flex h-2.5 w-2.5 sm:h-3 sm:w-3">
+        <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
           <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-emerald-500 border border-white" />
+          <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-white" />
         </span>
 
         {open ? (
-          <X className="h-4 w-4 sm:h-5 sm:w-5 text-white transition-transform" />
+          <X className="h-5 w-5 sm:h-6 sm:w-6 text-white transition-transform" />
         ) : (
-          <span className="text-base sm:text-lg md:text-xl drop-shadow-xs select-none">🪔</span>
+          <span className="text-xl sm:text-2xl drop-shadow-xs select-none">🪔</span>
         )}
       </button>
 
-      {/* ─── Responsive Chat Modal / Drawer (Anchored below Navbar) ─── */}
+      {/* ─── Responsive Chat Modal / Drawer (Anchored Bottom-Right near WhatsApp) ─── */}
       {open && (
         <div
           ref={panelRef}
-          className={`fixed right-3 sm:right-5 md:right-8 z-50 flex h-[520px] max-h-[calc(100dvh-5rem)] sm:max-h-[calc(100dvh-6rem)] w-[calc(100vw-24px)] max-w-[380px] sm:max-w-[390px] flex-col overflow-hidden rounded-3xl border border-saffron-200 bg-white shadow-2xl animate-in fade-in zoom-in-95 origin-top-right duration-200 text-left transition-all ${
-            scrolled ? "top-16 sm:top-18 md:top-22" : "top-16 sm:top-18 md:top-28"
+          className={`fixed right-3 sm:right-6 z-50 flex h-[500px] w-[calc(100vw-24px)] max-w-[380px] sm:max-w-[390px] flex-col overflow-hidden rounded-3xl border border-saffron-200 bg-white shadow-2xl animate-in fade-in zoom-in-95 origin-bottom-right duration-200 text-left transition-all pointer-events-auto ${
+            hasStickyBottomBar
+              ? "bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px))] max-h-[calc(100dvh-9.5rem)] sm:max-h-[calc(100dvh-10.5rem)]"
+              : "bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-[5.75rem] max-h-[calc(100dvh-6rem)] sm:max-h-[calc(100dvh-7rem)]"
           }`}
         >
           {/* Header */}

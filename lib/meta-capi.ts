@@ -53,27 +53,42 @@ export interface CapiSendResult {
   fbtraceId?: string;
 }
 
+function cleanMetaEnvValue(raw?: string): string {
+  if (!raw) return "";
+  const cleaned = raw.trim().replace(/^["']|["']$/g, "").trim();
+  if (
+    !cleaned ||
+    /^your_/i.test(cleaned) ||
+    /^replace_/i.test(cleaned) ||
+    /placeholder/i.test(cleaned) ||
+    /^<.*>$/.test(cleaned)
+  ) {
+    return "";
+  }
+  return cleaned;
+}
+
 /**
  * Returns configuration values for Meta Conversions API.
  * Never exposes secrets to the client.
  */
 export function getMetaCapiConfig() {
   const pixelId =
-    (process.env.META_PIXEL_ID ||
-      process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID ||
-      process.env.NEXT_PUBLIC_META_PIXEL_ID ||
-      "1528984618994788").trim();
+    cleanMetaEnvValue(process.env.META_PIXEL_ID) ||
+    cleanMetaEnvValue(process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID) ||
+    cleanMetaEnvValue(process.env.NEXT_PUBLIC_META_PIXEL_ID) ||
+    "1528984618994788";
 
   const accessToken =
-    (process.env.META_ACCESS_TOKEN ||
-      process.env.META_CAPI_ACCESS_TOKEN ||
-      process.env.FB_ACCESS_TOKEN ||
-      "").trim();
+    cleanMetaEnvValue(process.env.META_ACCESS_TOKEN) ||
+    cleanMetaEnvValue(process.env.META_CAPI_ACCESS_TOKEN) ||
+    cleanMetaEnvValue(process.env.FB_ACCESS_TOKEN) ||
+    "";
 
   const apiVersion =
-    (process.env.META_GRAPH_API_VERSION || "v20.0").trim().replace(/^v?/, "v");
+    (cleanMetaEnvValue(process.env.META_GRAPH_API_VERSION) || "v20.0").replace(/^v?/, "v");
 
-  const testEventCode = (process.env.META_TEST_EVENT_CODE || "").trim();
+  const testEventCode = cleanMetaEnvValue(process.env.META_TEST_EVENT_CODE);
 
   return {
     pixelId,

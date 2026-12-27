@@ -89,8 +89,12 @@ export interface BookingRecord {
   partnerGotra?: string;
   devotees?: { name: string; gotra: string }[];
   familyMembers?: { name: string; gotra: string }[] | string[];
-  /** Payment method used: "upi_qr", "razorpay", or "simulated" */
-  paymentMethod?: "upi_qr" | "razorpay" | "simulated";
+  /** Payment method used: "upi_qr", "razorpay", "wallet", or "simulated" */
+  paymentMethod?: "upi_qr" | "razorpay" | "wallet" | "simulated";
+  /** Amount redeemed from Sacred Wallet balance (INR) */
+  walletUsed?: number;
+  /** Cashback earned into Sacred Wallet from this booking (INR) */
+  cashbackEarned?: number;
   /** 12-digit UTR or UPI Reference Number submitted by devotee */
   upiTransactionId?: string;
   /** Merchant UPI ID paid to */
@@ -109,6 +113,8 @@ export interface BookingRecord {
   address?: string;
   /** City where puja is performed or devotee resides */
   city?: string;
+  /** Mobile number entered during this specific booking (useful when signed in via Google without phone). */
+  contactPhone?: string;
   /** Quantity of puja services booked (default 1) */
   quantity?: number;
   /** Phase 10 Payment & Amount Consistency Audit Snapshot */
@@ -173,6 +179,17 @@ export interface DevoteeEntitlement {
 }
 
 
+export interface WalletTransaction {
+  id: string;
+  type: "credit" | "debit";
+  amount: number;
+  balanceAfter: number;
+  note?: string;
+  addedBy?: string;
+  bookingId?: string;
+  createdAt: string; // ISO
+}
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -184,6 +201,8 @@ export interface UserProfile {
   createdAt: string; // ISO
   bookings: BookingRecord[];
   videos?: CustomerMediaRecord[];
+  walletBalance?: number;
+  walletTransactions?: WalletTransaction[];
   passwordHash?: string;
   generatedPassword?: string;
   isActivated?: boolean;
@@ -191,6 +210,9 @@ export interface UserProfile {
   activatedAt?: string;
   role?: "devotee" | "admin";
   entitlements?: DevoteeEntitlement[];
+  googleUid?: string;
+  photoUrl?: string;
+  authProvider?: "phone" | "google";
 }
 
 import { STORAGE_KEYS } from "./constants";
@@ -238,7 +260,7 @@ export interface BookingInput {
   password?: string;
   passwordHash?: string;
   generatedPassword?: string;
-  paymentMethod?: "upi_qr" | "razorpay" | "simulated";
+  paymentMethod?: "upi_qr" | "razorpay" | "wallet" | "simulated";
   upiTransactionId?: string;
   upiId?: string;
 }
@@ -310,9 +332,12 @@ export function upsertInto(
   if (existingIdx === -1) {
     user.bookings.push(enrichedBooking);
   } else {
+    const prevBooking = user.bookings[existingIdx];
     user.bookings[existingIdx] = {
-      ...user.bookings[existingIdx],
+      ...prevBooking,
       ...enrichedBooking,
+      walletUsed: enrichedBooking.walletUsed ?? prevBooking.walletUsed,
+      cashbackEarned: enrichedBooking.cashbackEarned ?? prevBooking.cashbackEarned,
       status,
     };
   }
@@ -663,15 +688,22 @@ export function getDevoteeToken(): string | null {
 export function setDevoteeSession(phone: string, token?: string): void {
   if (typeof window === "undefined") return;
   const cleanPhone = phone.trim();
-  window.sessionStorage.setItem(DEVOTEE_PHONE_KEY, cleanPhone);
-  window.localStorage.setItem(DEVOTEE_PHONE_KEY, cleanPhone);
-  setCookie("devotee_phone", cleanPhone, 604800); // 7 days
+  if (cleanPhone) {
+    window.sessionStorage.setItem(DEVOTEE_PHONE_KEY, cleanPhone);
+    window.localStorage.setItem(DEVOTEE_PHONE_KEY, cleanPhone);
+    setCookie("devotee_phone", cleanPhone, 604800); // 7 days
+  } else {
+    window.sessionStorage.removeItem(DEVOTEE_PHONE_KEY);
+    window.localStorage.removeItem(DEVOTEE_PHONE_KEY);
+    deleteCookie("devotee_phone");
+  }
 
   if (token) {
     window.sessionStorage.setItem(DEVOTEE_TOKEN_KEY, token);
     window.localStorage.setItem(DEVOTEE_TOKEN_KEY, token);
     setCookie("devotee_session", token, 604800);
   }
+  window.dispatchEvent(new CustomEvent("devotee-session-changed"));
 }
 
 export function clearDevoteeSession(): void {
@@ -682,6 +714,7 @@ export function clearDevoteeSession(): void {
   window.localStorage.removeItem(DEVOTEE_TOKEN_KEY);
   deleteCookie("devotee_phone");
   deleteCookie("devotee_session");
+  window.dispatchEvent(new CustomEvent("devotee-session-changed"));
 }
 
 export function isDevoteeSession(): boolean {

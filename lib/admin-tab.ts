@@ -31,7 +31,7 @@ export function normalizeAdminTab(section?: string | null): AdminTab {
   }
   if (s === "dates" || s === "muhurats" || s === "muhurat") return "dates";
   if (s === "coupons" || s === "coupon" || s === "discounts") return "coupons";
-  if (s === "addons" || s === "addon" || s === "chadhava" || s === "offerings" || s === "chadhava-offerings") return "addons";
+  if (s === "addons" || s === "addon" || s === "chadhava" || s === "sradha" || s === "sradha-arpan" || s === "offerings" || s === "chadhava-offerings") return "addons";
   if (s === "gallery" || s === "our-gallery" || s === "photos" || s === "videos" || s === "media") return "gallery";
   if (s === "testimonials" || s === "reviews" || s === "feedback") return "testimonials";
   if (s === "faq" || s === "faqs" || s === "questions" || s === "help" || s === "help-center") return "faq";

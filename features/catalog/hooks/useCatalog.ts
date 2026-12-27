@@ -3,11 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   coupons as staticCoupons,
-  defaultFestivals as staticFestivals,
   defaultPoojaDates,
-  defaultTemples as staticTemples,
-  poojas as staticPoojas,
-  testimonials as staticTestimonials,
   type Coupon,
   type FestivalEvent,
   type Pooja,
@@ -15,6 +11,7 @@ import {
   type Temple,
   type UpcomingEventSpec,
   type Testimonial,
+  type SradhaArpanCampaign,
 } from "@/lib/data";
 import {
   clearCatalogMemoryCache,
@@ -25,6 +22,7 @@ import {
 import type { ResolvedCatalog } from "../types/catalog.types";
 
 import type { PlatformSettings } from "@/lib/chatbot-types";
+import type { SiteContent } from "@/lib/cms-types";
 
 export interface CatalogState {
   poojas: Pooja[];
@@ -34,7 +32,9 @@ export interface CatalogState {
   poojaDates: PoojaDate[];
   temples: Temple[];
   platformSettings?: PlatformSettings;
+  siteContent?: SiteContent;
   testimonials: Testimonial[];
+  sradhaArpanCampaigns: SradhaArpanCampaign[];
   loaded: boolean;
 }
 
@@ -104,14 +104,16 @@ export function useCatalog(): CatalogState {
   const catalog = globalCatalog;
 
   return {
-    poojas: catalog?.poojas ?? staticPoojas,
+    poojas: catalog?.poojas ?? [],
     events: catalog?.events ?? [],
-    festivals: catalog?.festivals ?? staticFestivals,
+    festivals: catalog?.festivals ?? [],
     coupons: catalog?.coupons ?? staticCoupons,
     poojaDates: catalog?.poojaDates ?? defaultPoojaDates,
-    temples: catalog?.temples ?? staticTemples,
+    temples: catalog?.temples ?? [],
     platformSettings: catalog?.platformSettings,
-    testimonials: catalog?.testimonials ?? staticTestimonials,
+    siteContent: catalog?.siteContent,
+    testimonials: catalog?.testimonials ?? [],
+    sradhaArpanCampaigns: catalog?.sradhaArpanCampaigns ?? [],
     loaded: catalog !== null,
   };
 }

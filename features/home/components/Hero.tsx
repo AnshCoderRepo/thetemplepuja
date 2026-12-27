@@ -372,7 +372,7 @@ export default function Hero() {
   return (
     <section
       id="home"
-      className="relative h-screen max-h-screen md:h-[100dvh] w-full overflow-hidden bg-stone-950 text-white pt-20 sm:pt-24 lg:pt-26 flex flex-col justify-between"
+      className="relative min-h-[100dvh] w-full overflow-hidden bg-stone-950 text-white pt-[72px] sm:pt-[84px] md:pt-[118px] pb-16 md:pb-0 flex flex-col justify-between"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -394,17 +394,17 @@ export default function Hero() {
         <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-stone-950/85 via-stone-950/30 to-transparent" />
 
         {/* Soft bottom vignette for stats & ticker transition */}
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-stone-950/85 via-stone-950/40 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-48 sm:h-40 bg-gradient-to-t from-stone-950/95 via-stone-950/65 to-transparent" />
 
         {/* Soft golden halo glow */}
         <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-72 w-72 lg:h-80 lg:w-80 rounded-full bg-amber-500/15 blur-[100px] pointer-events-none" />
       </div>
 
       {/* Main Hero Content Container */}
-      <div className="container-px relative z-10 mx-auto w-full max-w-7xl flex-1 flex flex-col justify-center py-1 sm:pt-8 md:pt-10 pb-2 min-h-0">
+      <div className="container-px relative z-10 mx-auto w-full max-w-7xl flex-1 flex flex-col justify-center py-4 sm:py-6 md:py-8 min-h-0">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-center">
           {/* Left Column: Glassmorphic Devotional Card */}
-          <div className="lg:col-span-6 xl:col-span-5 mt-12 flex flex-col items-start text-left bg-stone-950/85 sm:bg-stone-950/40 sm:backdrop-blur-md rounded-2xl sm:rounded-3xl border border-amber-300/20 p-4 sm:p-5 lg:p-6 shadow-2xl">
+          <div className="lg:col-span-6 xl:col-span-5 flex flex-col items-start text-left bg-stone-950/85 sm:bg-stone-950/40 sm:backdrop-blur-md rounded-2xl sm:rounded-3xl border border-amber-300/20 p-4 sm:p-5 lg:p-6 shadow-2xl">
             {/* Top Pill Badges: Festival Name & Countdown / Live Status */}
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-saffron-400/40 bg-saffron-950/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-saffron-300 shadow-soft sm:backdrop-blur-md">
@@ -427,7 +427,7 @@ export default function Hero() {
             </div>
 
             {/* Evergreen Primary H1 */}
-            <h1 className="mt-2 sm:mt-2.5 font-display text-2xl sm:text-3xl md:text-3.5xl lg:text-4xl xl:text-4.5xl font-bold tracking-tight text-white leading-[1.14]">
+            <h1 className="mt-2 sm:mt-2.5 font-display text-2xl sm:text-3xl md:text-4xl xl:text-[2.75rem] font-bold tracking-tight text-white leading-[1.14]">
               <span>{evergreenH1.prefix}</span>
               <span className="block bg-gradient-to-r from-saffron-400 via-amber-200 to-saffron-300 bg-clip-text text-transparent">
                 {evergreenH1.highlight}
@@ -452,22 +452,22 @@ export default function Hero() {
             </p>
 
             {/* Action Buttons */}
-            <div className="mt-3 sm:mt-3.5 flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <div className="mt-3 sm:mt-3.5 flex flex-wrap items-center gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={handlePrimaryCta}
-                className="group inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-5 sm:px-6 py-2 sm:py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-saffron-600/30 transition-all duration-300 hover:scale-[1.03] hover:from-saffron-400 hover:to-saffron-500 active:scale-[0.98]"
+                className="group inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-4 sm:px-6 py-2.5 text-xs sm:text-sm font-bold text-white whitespace-nowrap shadow-lg shadow-saffron-600/30 transition-all duration-300 hover:scale-[1.03] hover:from-saffron-400 hover:to-saffron-500 active:scale-[0.98]"
               >
                 <span>{displayCta}</span>
-                <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
 
-              <a
-                href="#poojas"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 sm:bg-white/5 px-4 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-medium text-white sm:backdrop-blur-md transition-all duration-300 hover:border-saffron-400/50 hover:bg-white/10"
+              <Link
+                href="/puja"
+                className="inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl border border-white/20 bg-white/10 sm:bg-white/5 px-3.5 sm:px-5 py-2.5 text-xs sm:text-sm font-medium text-white whitespace-nowrap sm:backdrop-blur-md transition-all duration-300 hover:border-saffron-400/50 hover:bg-white/10"
               >
                 {displaySecondaryCta}
-              </a>
+              </Link>
             </div>
             {/* Featured Sacred Rituals Dynamic Chips */}
             {heroRitualPoojas.length > 0 && (
@@ -620,33 +620,33 @@ export default function Hero() {
         </div>
 
         {/* Stats Row & Carousel Indicators */}
-        <div className="mt-auto pt-2.5 pb-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white/10 shrink-0">
-          {/* 4 Stats counters */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 md:gap-8 w-full md:w-auto">
+        <div className="mt-auto pt-4 pb-3 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+          {/* 4 Stats counters (dark glass surface for crisp readability over marble backdrop) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-6 md:gap-8 w-full md:w-auto rounded-2xl border border-amber-300/20 bg-stone-950/75 sm:bg-stone-950/60 backdrop-blur-md px-4 py-3 sm:px-5 sm:py-3 shadow-xl">
             <div className="flex flex-col">
-              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-saffron-400">
+              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-saffron-300 drop-shadow-sm">
                 100%
               </div>
-              <div className="text-[10px] sm:text-xs text-slate-400">{statsLabels.devotees}</div>
+              <div className="text-[11px] sm:text-xs font-medium text-amber-50/90">{statsLabels.devotees}</div>
             </div>
             <div className="flex flex-col">
-              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-amber-400">
+              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-amber-300 drop-shadow-sm">
                 {PANDIT_STATUS[locale] || PANDIT_STATUS.en}
               </div>
-              <div className="text-[10px] sm:text-xs text-slate-400">{statsLabels.pandits}</div>
+              <div className="text-[11px] sm:text-xs font-medium text-amber-50/90">{statsLabels.pandits}</div>
             </div>
             <div className="flex flex-col">
-              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-saffron-400">
+              <div className="font-display text-base sm:text-lg lg:text-xl font-bold text-saffron-300 drop-shadow-sm">
                 {templeCount}
               </div>
-              <div className="text-[10px] sm:text-xs text-slate-400">{statsLabels.temples}</div>
+              <div className="text-[11px] sm:text-xs font-medium text-amber-50/90">{statsLabels.temples}</div>
             </div>
             <div className="flex flex-col">
-              <div className="flex items-center gap-1 font-display text-base sm:text-lg lg:text-xl font-bold text-amber-300">
+              <div className="flex items-center gap-1 font-display text-base sm:text-lg lg:text-xl font-bold text-amber-300 drop-shadow-sm">
                 <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                 {avgRating}
               </div>
-              <div className="text-[10px] sm:text-xs text-slate-400">{statsLabels.rating}</div>
+              <div className="text-[11px] sm:text-xs font-medium text-amber-50/90">{statsLabels.rating}</div>
             </div>
           </div>
 

@@ -7,20 +7,23 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   Filter,
   Heart,
   Loader2,
+  MapPin,
   MessageSquare,
   MessageSquareQuote,
   Pencil,
   Phone,
+  Plus,
   Mail,
   RefreshCw,
   Search,
   Sparkles,
   Star,
   ThumbsDown,
-  ThumbsUp,
   Trash2,
   X,
   XCircle,
@@ -54,9 +57,20 @@ export default function FeedbackManager({
   const [activeTab, setActiveTab] = useState<"all" | "pending" | "approved" | "rejected" | "featured">("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
+  // Add Review Modal State
+  const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const [addName, setAddName] = useState<string>("");
+  const [addLocation, setAddLocation] = useState<string>("");
+  const [addMessage, setAddMessage] = useState<string>("");
+  const [addRating, setAddRating] = useState<number>(5);
+  const [addStatus, setAddStatus] = useState<FeedbackStatus>("approved");
+  const [addFeatured, setAddFeatured] = useState<boolean>(false);
+  const [isAddingReview, setIsAddingReview] = useState<boolean>(false);
+
   // Edit Modal State
   const [editingItem, setEditingItem] = useState<FeedbackItem | null>(null);
   const [editName, setEditName] = useState<string>("");
+  const [editLocation, setEditLocation] = useState<string>("");
   const [editMessage, setEditMessage] = useState<string>("");
   const [editRating, setEditRating] = useState<number>(5);
   const [isSavingEdit, setIsSavingEdit] = useState<boolean>(false);
@@ -188,10 +202,66 @@ export default function FeedbackManager({
     }
   };
 
+  // Open Add Review Modal
+  const handleOpenAddModal = () => {
+    setAddName("");
+    setAddLocation("");
+    setAddMessage("");
+    setAddRating(5);
+    setAddStatus("approved");
+    setAddFeatured(false);
+    setIsAddModalOpen(true);
+  };
+
+  // Create Admin Review in unified feedbacks DB
+  const handleCreateReview = async () => {
+    if (addName.trim().length < 2 || addMessage.trim().length < 5) return;
+    setIsAddingReview(true);
+    try {
+      const res = await fetch("/api/admin/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          "x-admin-token": token,
+        },
+        body: JSON.stringify({
+          name: addName.trim(),
+          location: addLocation.trim() || undefined,
+          message: addMessage.trim(),
+          rating: addRating,
+          status: addStatus,
+          isFeatured: addFeatured,
+        }),
+      });
+
+      if (res.status === 401) {
+        onAuthError();
+        return;
+      }
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to add review.");
+      }
+
+      setNotification(`Review for ${addName.trim()} saved to Reviews DB.`);
+      setTimeout(() => setNotification(null), 4000);
+      setIsAddModalOpen(false);
+      loadData();
+      if (onRefresh) onRefresh();
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Error adding review.");
+    } finally {
+      setIsAddingReview(false);
+    }
+  };
+
   // Open Edit Modal
   const handleOpenEdit = (item: FeedbackItem) => {
     setEditingItem(item);
     setEditName(item.name);
+    setEditLocation(item.location || "");
     setEditMessage(item.message);
     setEditRating(item.rating || 5);
   };
@@ -211,6 +281,7 @@ export default function FeedbackManager({
         body: JSON.stringify({
           id: editingItem.id,
           name: editName.trim(),
+          location: editLocation.trim(),
           message: editMessage.trim(),
           rating: editRating,
         }),
@@ -297,19 +368,30 @@ export default function FeedbackManager({
             <span>Devotee Feedback &amp; Reviews</span>
           </h2>
           <p className="text-xs text-ink-soft mt-0.5">
-            Review devotee testimonials, approve submissions for the public landing page, and manage ratings.
+            Manage customer reviews and add new reviews directly to the reviews database. Control which reviews are shown or featured on the site.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft shadow-xs hover:bg-saffron-50 hover:text-saffron-800 disabled:opacity-50 transition-colors"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 text-saffron-600 ${isRefreshing ? "animate-spin" : ""}`} />
-          <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={handleOpenAddModal}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-600 hover:bg-saffron-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Review</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={isRefreshing}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-saffron-200 bg-white px-3.5 py-2 text-xs font-semibold text-ink-soft shadow-xs hover:bg-saffron-50 hover:text-saffron-800 disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 text-saffron-600 ${isRefreshing ? "animate-spin" : ""}`} />
+            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Notification Banner ── */}
@@ -487,7 +569,7 @@ export default function FeedbackManager({
                           {isApproved && <Check className="h-2.5 w-2.5" />}
                           {isPending && <Clock className="h-2.5 w-2.5" />}
                           {isRejected && <X className="h-2.5 w-2.5" />}
-                          {item.status.toUpperCase()}
+                          {isApproved ? "VISIBLE ON SITE" : isPending ? "HIDDEN / PENDING" : "REJECTED"}
                         </span>
 
                         {/* Featured Badge */}
@@ -496,10 +578,26 @@ export default function FeedbackManager({
                             <Sparkles className="h-2.5 w-2.5 text-purple-600" /> Featured
                           </span>
                         )}
+
+                        {/* Source Badge */}
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold ${
+                            item.source === "admin"
+                              ? "bg-saffron-100 text-saffron-900"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {item.source === "admin" ? "Admin Added" : "Customer"}
+                        </span>
                       </div>
 
-                      {/* Contact metadata for Admin view */}
+                      {/* Contact & Location metadata for Admin view */}
                       <div className="flex items-center gap-3 text-[11px] text-slate-500 mt-1 flex-wrap">
+                        {item.location && (
+                          <span className="flex items-center gap-1">
+                            <MapPin className="h-3 w-3 text-slate-400" /> {item.location}
+                          </span>
+                        )}
                         {item.phone && (
                           <span className="flex items-center gap-1">
                             <Phone className="h-3 w-3 text-slate-400" /> {item.phone}
@@ -540,16 +638,28 @@ export default function FeedbackManager({
 
                 {/* Card Action Controls */}
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5">
-                    {/* Approve Button */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {/* Show on Site Button */}
                     {!isApproved && (
                       <button
                         type="button"
                         onClick={() => handleUpdateStatus(item, "approved")}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors"
-                        title="Approve feedback to display on landing page"
+                        title="Show this review on the public site"
                       >
-                        <ThumbsUp className="h-3.5 w-3.5" /> Approve
+                        <Eye className="h-3.5 w-3.5" /> Show on Site
+                      </button>
+                    )}
+
+                    {/* Hide from Site Button */}
+                    {isApproved && (
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateStatus(item, "pending")}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 font-bold text-xs transition-colors"
+                        title="Hide this review from the public site without deleting it"
+                      >
+                        <EyeOff className="h-3.5 w-3.5" /> Hide from Site
                       </button>
                     )}
 
@@ -640,6 +750,17 @@ export default function FeedbackManager({
               </div>
 
               <div>
+                <label className="block font-semibold text-slate-700 mb-1">City / Location (Optional)</label>
+                <input
+                  type="text"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  placeholder="e.g. Mumbai, Varanasi"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                />
+              </div>
+
+              <div>
                 <label className="block font-semibold text-slate-700 mb-1">Rating (1 to 5 Stars)</label>
                 <select
                   value={editRating}
@@ -681,6 +802,119 @@ export default function FeedbackManager({
               >
                 {isSavingEdit ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                 Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Add Review Modal (Unified Feedback DB) ── */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
+          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden space-y-4 p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <Plus className="h-4 w-4 text-saffron-600" /> Add Devotee Review
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Devotee Name *</label>
+                  <input
+                    type="text"
+                    value={addName}
+                    onChange={(e) => setAddName(e.target.value)}
+                    placeholder="e.g. Anil Singh"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">City / Location</label>
+                  <input
+                    type="text"
+                    value={addLocation}
+                    onChange={(e) => setAddLocation(e.target.value)}
+                    placeholder="e.g. Mumbai"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Rating (1 to 5 Stars)</label>
+                  <select
+                    value={addRating}
+                    onChange={(e) => setAddRating(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                  >
+                    <option value={5}>5 Stars - Excellent</option>
+                    <option value={4}>4 Stars - Very Good</option>
+                    <option value={3}>3 Stars - Good</option>
+                    <option value={2}>2 Stars - Fair</option>
+                    <option value={1}>1 Star - Needs Improvement</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Publish Status</label>
+                  <select
+                    value={addStatus}
+                    onChange={(e) => setAddStatus(e.target.value as FeedbackStatus)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium"
+                  >
+                    <option value="approved">Show on Site (Approved)</option>
+                    <option value="pending">Hide from Site (Pending)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Review Message *</label>
+                <textarea
+                  rows={4}
+                  value={addMessage}
+                  onChange={(e) => setAddMessage(e.target.value)}
+                  placeholder="Write the devotee review here..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 font-medium leading-relaxed resize-y"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={addFeatured}
+                  onChange={(e) => setAddFeatured(e.target.checked)}
+                  className="rounded border-slate-300 text-saffron-600 focus:ring-saffron-500"
+                />
+                <span>Mark as Featured review on landing page</span>
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateReview}
+                disabled={isAddingReview || addName.trim().length < 2 || addMessage.trim().length < 5}
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-saffron-600 hover:bg-saffron-700 text-white font-bold text-xs shadow-xs disabled:opacity-50"
+              >
+                {isAddingReview ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                Save Review
               </button>
             </div>
           </div>

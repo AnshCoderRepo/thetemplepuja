@@ -151,6 +151,22 @@ describe("Meta Conversions API (CAPI) Library", () => {
       const config = getMetaCapiConfig();
       expect(config.isConfigured).toBe(false);
     });
+
+    it("treats placeholder env values as unconfigured and strips accidental surrounding quotes", () => {
+      process.env.META_PIXEL_ID = "your_meta_pixel_id_here";
+      process.env.META_ACCESS_TOKEN = "your_meta_conversions_api_access_token";
+
+      const placeholderConfig = getMetaCapiConfig();
+      expect(placeholderConfig.isConfigured).toBe(false);
+      expect(placeholderConfig.pixelId).toBe("1528984618994788");
+
+      process.env.META_PIXEL_ID = '"1234567890"';
+      process.env.META_ACCESS_TOKEN = ' "EAABquotedToken" ';
+      const quotedConfig = getMetaCapiConfig();
+      expect(quotedConfig.isConfigured).toBe(true);
+      expect(quotedConfig.pixelId).toBe("1234567890");
+      expect(quotedConfig.accessToken).toBe("EAABquotedToken");
+    });
   });
 
   describe("sendCapiEvent", () => {

@@ -72,6 +72,11 @@ export default function BookingConfirmation({
     }
   }, [confirmed?.id, confirmed?.total, confirmed?.poojaTitle, confirmed?.addons]);
 
+  const cleanPhone = phone.replace(/\D/g, "").slice(-10) || phone.trim();
+  const receiptHref = cleanPhone
+    ? `/booking/${encodeURIComponent(confirmed.id)}?phone=${encodeURIComponent(cleanPhone)}`
+    : `/booking/${encodeURIComponent(confirmed.id)}`;
+
   const handleGoHome = useCallback(() => {
     if (onClose) {
       onClose();
@@ -79,12 +84,19 @@ export default function BookingConfirmation({
     router.push("/");
   }, [onClose, router]);
 
-  // Countdown timer effect
+  const handleGoToReceipt = useCallback(() => {
+    if (onClose) {
+      onClose();
+    }
+    router.push(receiptHref);
+  }, [onClose, router, receiptHref]);
+
+  // Auto-open the Official Receipt page after 5 seconds unless paused
   useEffect(() => {
     if (isRedirectPaused) return;
 
     if (countdown <= 0) {
-      handleGoHome();
+      handleGoToReceipt();
       return;
     }
 
@@ -93,7 +105,7 @@ export default function BookingConfirmation({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [countdown, isRedirectPaused, handleGoHome]);
+  }, [countdown, isRedirectPaused, handleGoToReceipt]);
 
   const copyBookingId = async () => {
     try {
@@ -193,16 +205,16 @@ export default function BookingConfirmation({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                onClick={handleGoHome}
-                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-emerald-800 shadow-xs transition-all hover:bg-emerald-50 active:scale-95 cursor-pointer touch-manipulation"
+                onClick={handleGoToReceipt}
+                className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] sm:text-xs font-bold text-emerald-800 whitespace-nowrap shadow-xs transition-all hover:bg-emerald-50 active:scale-95 cursor-pointer touch-manipulation"
               >
-                <span>{t("booking.confirm.goToHomeNow")}</span>
-                <ArrowRight className="h-3 w-3" />
+                <span>{t("booking.confirm.downloadReceipt")}</span>
+                <ArrowRight className="h-3 w-3 shrink-0" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsRedirectPaused((p) => !p)}
-                className="inline-flex items-center gap-1 rounded-lg bg-white/20 border border-white/30 px-2 py-1 text-[11px] font-semibold text-white transition-all hover:bg-white/30 active:scale-95 cursor-pointer touch-manipulation"
+                className="inline-flex items-center gap-1 rounded-lg bg-white/20 border border-white/30 px-2 py-1 text-[10.5px] sm:text-[11px] font-semibold text-white whitespace-nowrap transition-all hover:bg-white/30 active:scale-95 cursor-pointer touch-manipulation"
                 title={isRedirectPaused ? "Resume auto-redirect" : "Pause auto-redirect"}
               >
                 {isRedirectPaused ? (
@@ -248,12 +260,12 @@ export default function BookingConfirmation({
         {/* ── Quick Receipt Download ── */}
         <div className="relative mt-3 flex flex-wrap items-center justify-center gap-2">
           <Link
-            href={`/booking/${confirmed.id}?phone=${encodeURIComponent(phone.trim())}`}
+            href={receiptHref}
             onClick={() => {
               setIsRedirectPaused(true);
               onClose?.();
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 sm:px-5 sm:py-2 text-xs font-bold text-emerald-700 shadow-md transition-all hover:bg-emerald-50 active:scale-95"
+            className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 sm:px-5 sm:py-2 text-[11px] sm:text-xs font-bold text-emerald-700 whitespace-nowrap shadow-md transition-all hover:bg-emerald-50 active:scale-95"
           >
             <FileText className="h-3.5 w-3.5" />
             {t("booking.confirm.downloadReceipt")}
@@ -261,8 +273,43 @@ export default function BookingConfirmation({
         </div>
       </div>
 
-      {/* ── Details Section ── */}
+      {/* ── Body Details ── */}
       <div className="px-4 py-5 sm:px-6 sm:py-6 space-y-4">
+        {((confirmed.cashbackEarned ?? 0) > 0 || (confirmed.walletUsed ?? 0) > 0) && (
+          <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/80 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 text-left">
+            <div className="space-y-0.5 min-w-0">
+              {(confirmed.cashbackEarned ?? 0) > 0 && (
+                <p className="text-xs sm:text-sm font-extrabold text-emerald-900">
+                  🎉 +{formatINR(confirmed.cashbackEarned!)} Cashback Credited to Your Sacred Wallet!
+                </p>
+              )}
+              {(confirmed.walletUsed ?? 0) > 0 && (
+                <p className="text-xs font-semibold text-emerald-800">
+                  💰 Used {formatINR(confirmed.walletUsed!)} from your Sacred Wallet balance.
+                </p>
+              )}
+              <p className="text-[11px] text-emerald-800/80">
+                Redeem your wallet balance anytime when booking another puja.
+              </p>
+            </div>
+            <Link
+              href={
+                phone
+                  ? `/profile?phone=${encodeURIComponent(phone.trim())}&tab=wallet`
+                  : "/profile?tab=wallet"
+              }
+              onClick={() => {
+                setIsRedirectPaused(true);
+                onClose?.();
+              }}
+              className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap shadow-xs transition-colors shrink-0"
+            >
+              <span>View Wallet</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        )}
+
         {/* Sacred Details Definition List */}
         <div className="rounded-2xl border border-saffron-100 bg-white p-4 shadow-xs">
           <dl className="space-y-3 text-xs sm:text-sm">
@@ -466,7 +513,7 @@ export default function BookingConfirmation({
         {/* Action Buttons */}
         <div className="flex flex-col gap-2.5 sm:flex-row pt-1">
           <Link
-            href={`/booking/${confirmed.id}?phone=${encodeURIComponent(phone.trim())}`}
+            href={receiptHref}
             onClick={() => {
               setIsRedirectPaused(true);
               onClose?.();

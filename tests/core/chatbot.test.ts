@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CHATBOT_KNOWLEDGE,
@@ -148,5 +150,27 @@ describe("AI Chatbot Knowledge & Persona System", () => {
       // Hindi response should contain Devanagari characters
       expect(/[\u0900-\u097F]/.test(json.reply)).toBe(true);
     });
+  });
+
+  it("renders Pandit AI Guide in the bottom-right dock near WhatsApp instead of Navbar", () => {
+    const root = process.cwd();
+    const navbar = fs.readFileSync(
+      path.join(root, "components/layout/Navbar/Navbar.tsx"),
+      "utf-8"
+    );
+    const floatingWhatsapp = fs.readFileSync(
+      path.join(root, "features/contact/components/FloatingWhatsApp.tsx"),
+      "utf-8"
+    );
+    const aiGuide = fs.readFileSync(
+      path.join(root, "features/contact/components/AIGuide.tsx"),
+      "utf-8"
+    );
+
+    expect(navbar).not.toContain("<AIGuide");
+    expect(floatingWhatsapp).toContain("<AIGuide");
+    expect(floatingWhatsapp).toContain("floating-support-btn");
+    expect(aiGuide).toContain("floating-ai-guide-btn");
+    expect(aiGuide).toContain("origin-bottom-right");
   });
 });

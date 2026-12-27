@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeAll, afterAll } from "vitest";
+import fs from "fs";
+import os from "os";
+import path from "path";
 import {
   createFeedback,
   getPublicApprovedFeedback,
@@ -10,6 +13,31 @@ import {
 } from "@/lib/feedback-store";
 
 describe("User Feedback & Review System", () => {
+  let prevDataDir: string | undefined;
+  let prevMongoUri: string | undefined;
+  let tempDir: string;
+
+  beforeAll(() => {
+    prevDataDir = process.env.TTP_DATA_DIR;
+    prevMongoUri = process.env.MONGODB_URI;
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ttp-feedback-test-"));
+    process.env.TTP_DATA_DIR = tempDir;
+    process.env.MONGODB_URI = "";
+  });
+
+  afterAll(() => {
+    if (prevDataDir === undefined) delete process.env.TTP_DATA_DIR;
+    else process.env.TTP_DATA_DIR = prevDataDir;
+
+    if (prevMongoUri === undefined) delete process.env.MONGODB_URI;
+    else process.env.MONGODB_URI = prevMongoUri;
+
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    } catch {
+      // ignore temp cleanup failure
+    }
+  });
   it("submits feedback successfully with default pending status and isFeatured=false", async () => {
     const feedback = await createFeedback({
       name: "Siddharth Verma",
@@ -162,6 +190,40 @@ describe("User Feedback & Review System", () => {
       rating: 10,
     });
     expect(high.rating).toBe(5);
+  });
+
+  it("stores admin-created reviews in the same unified feedbacks store alongside customer reviews", async () => {
+    const customerItem = await createFeedback({
+      name: "Customer Devotee",
+      message: "Customer submitted review approved by admin.",
+      rating: 5,
+      source: "customer",
+      status: "approved",
+    });
+
+    const adminItem = await createFeedback({
+      name: "Admin Added Devotee",
+      location: "Varanasi",
+      message: "Review entered by admin team from customer feedback.",
+      rating: 5,
+      source: "admin",
+      status: "approved",
+      isFeatured: true,
+    });
+
+    const publicList = await getPublicApprovedFeedback();
+    const foundCustomer = publicList.find((i) => i.id === customerItem.id);
+    const foundAdmin = publicList.find((i) => i.id === adminItem.id);
+
+    expect(foundCustomer).toBeDefined();
+    expect(foundCustomer?.source).toBe("customer");
+    expect(foundAdmin).toBeDefined();
+    expect(foundAdmin?.source).toBe("admin");
+    expect(foundAdmin?.location).toBe("Varanasi");
+    expect(foundAdmin?.isFeatured).toBe(true);
+
+    const edited = await updateFeedbackItem(adminItem.id, { location: "Ayodhya" });
+    expect(edited?.location).toBe("Ayodhya");
   });
 });
 

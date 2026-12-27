@@ -18,29 +18,6 @@ export interface StaggerTestimonial {
   imgSrc?: string;
 }
 
-const defaultItems: StaggerTestimonial[] = [
-  { id: 0, quote: "My favorite solution in the market. We work 5x faster with COMPANY.", by: "Alex, CEO at TechCorp", imgSrc: "https://i.pravatar.cc/150?img=1" },
-  { id: 1, quote: "I'm confident my data is safe with COMPANY. I can't say that about other providers.", by: "Dan, CTO at SecureNet", imgSrc: "https://i.pravatar.cc/150?img=2" },
-  { id: 2, quote: "I know it's cliche, but we were lost before we found COMPANY. Can't thank you guys enough!", by: "Stephanie, COO at InnovateCo", imgSrc: "https://i.pravatar.cc/150?img=3" },
-  { id: 3, quote: "COMPANY's products make planning for the future seamless. Can't recommend them enough!", by: "Marie, CFO at FuturePlanning", imgSrc: "https://i.pravatar.cc/150?img=4" },
-  { id: 4, quote: "If I could give 11 stars, I'd give 12.", by: "Andre, Head of Design at CreativeSolutions", imgSrc: "https://i.pravatar.cc/150?img=5" },
-  { id: 5, quote: "SO SO SO HAPPY WE FOUND YOU GUYS!!!! I'd bet you've saved me 100 hours so far.", by: "Jeremy, Product Manager at TimeWise", imgSrc: "https://i.pravatar.cc/150?img=6" },
-  { id: 6, quote: "Took some convincing, but now that we're on COMPANY, we're never going back.", by: "Pam, Marketing Director at BrandBuilders", imgSrc: "https://i.pravatar.cc/150?img=7" },
-  { id: 7, quote: "I would be lost without COMPANY's in-depth analytics. The ROI is EASILY 100X for us.", by: "Daniel, Data Scientist at AnalyticsPro", imgSrc: "https://i.pravatar.cc/150?img=8" },
-  { id: 8, quote: "It's just the best. Period.", by: "Fernando, UX Designer at UserFirst", imgSrc: "https://i.pravatar.cc/150?img=9" },
-  { id: 9, quote: "I switched 5 years ago and never looked back.", by: "Andy, DevOps Engineer at CloudMasters", imgSrc: "https://i.pravatar.cc/150?img=10" },
-  { id: 10, quote: "I've been searching for a solution like COMPANY for YEARS. So glad I finally found one!", by: "Pete, Sales Director at RevenueRockets", imgSrc: "https://i.pravatar.cc/150?img=11" },
-  { id: 11, quote: "It's so simple and intuitive, we got the team up to speed in 10 minutes.", by: "Marina, HR Manager at TalentForge", imgSrc: "https://i.pravatar.cc/150?img=12" },
-  { id: 12, quote: "COMPANY's customer support is unparalleled. They're always there when we need them.", by: "Olivia, Customer Success Manager at ClientCare", imgSrc: "https://i.pravatar.cc/150?img=13" },
-  { id: 13, quote: "The efficiency gains we've seen since implementing COMPANY are off the charts!", by: "Raj, Operations Manager at StreamlineSolutions", imgSrc: "https://i.pravatar.cc/150?img=14" },
-  { id: 14, quote: "COMPANY has revolutionized how we handle our workflow. It's a game-changer!", by: "Lila, Workflow Specialist at ProcessPro", imgSrc: "https://i.pravatar.cc/150?img=15" },
-  { id: 15, quote: "The scalability of COMPANY's solution is impressive. It grows with our business seamlessly.", by: "Trevor, Scaling Officer at GrowthGurus", imgSrc: "https://i.pravatar.cc/150?img=16" },
-  { id: 16, quote: "I appreciate how COMPANY continually innovates. They're always one step ahead.", by: "Naomi, Innovation Lead at FutureTech", imgSrc: "https://i.pravatar.cc/150?img=17" },
-  { id: 17, quote: "The ROI we've seen with COMPANY is incredible. It's paid for itself many times over.", by: "Victor, Finance Analyst at ProfitPeak", imgSrc: "https://i.pravatar.cc/150?img=18" },
-  { id: 18, quote: "COMPANY's platform is so robust, yet easy to use. It's the perfect balance.", by: "Yuki, Tech Lead at BalancedTech", imgSrc: "https://i.pravatar.cc/150?img=19" },
-  { id: 19, quote: "We've tried many solutions, but COMPANY stands out in terms of reliability and performance.", by: "Zoe, Performance Manager at ReliableSystems", imgSrc: "https://i.pravatar.cc/150?img=20" },
-];
-
 const AVATAR_FALLBACK = "from-saffron-400 to-maroon-600";
 
 interface TestimonialCardProps {
@@ -150,7 +127,7 @@ interface StaggerTestimonialsProps {
 }
 
 export const StaggerTestimonials: React.FC<StaggerTestimonialsProps> = ({
-  items = defaultItems,
+  items = [],
   height = 600,
   className,
 }) => {
@@ -246,6 +223,8 @@ export const StaggerTestimonials: React.FC<StaggerTestimonialsProps> = ({
   // (The original formula leaned one card to the left — invisible with a
   // twenty-card deck, obvious with the site's handful of reviews.)
   const positionOf = (i: number) => i - Math.floor(list.length / 2);
+
+  if (list.length === 0) return null;
 
   const centerIndex = list.findIndex((_, i) => positionOf(i) === 0);
   const centerItem = list[centerIndex] ?? list[0];

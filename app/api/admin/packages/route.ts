@@ -73,10 +73,14 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const name = String(body.name || "").trim();
     const hindiName = body.hindiName ? String(body.hindiName).trim() : undefined;
+    const teluguName = body.teluguName ? String(body.teluguName).trim() : undefined;
+    const tamilName = body.tamilName ? String(body.tamilName).trim() : undefined;
     const price = typeof body.price === "number" ? body.price : Number(body.price) || 0;
     const originalPrice = body.originalPrice ? Number(body.originalPrice) : undefined;
     const description = body.description ? String(body.description).trim() : undefined;
     const hindiDescription = body.hindiDescription ? String(body.hindiDescription).trim() : undefined;
+    const teluguDescription = body.teluguDescription ? String(body.teluguDescription).trim() : undefined;
+    const tamilDescription = body.tamilDescription ? String(body.tamilDescription).trim() : undefined;
     const devoteeLimit = typeof body.devoteeLimit === "number" ? body.devoteeLimit : Number(body.devoteeLimit) || undefined;
     const badge = body.badge ? String(body.badge).trim() : undefined;
     const features = Array.isArray(body.features)
@@ -97,10 +101,14 @@ export async function POST(req: NextRequest) {
       id,
       name,
       hindiName,
+      teluguName,
+      tamilName,
       price,
       originalPrice,
       description,
       hindiDescription,
+      teluguDescription,
+      tamilDescription,
       features,
       devoteeLimit,
       badge,

@@ -43,9 +43,7 @@ import {
 } from "lucide-react";
 import { fetchAdminAddons, fetchCatalog, saveAdminAddon, saveCatalogSection, type EnrichedAddon } from "@/lib/api";
 import {
-  DEMO_POOJA,
   isDemoSlug,
-  defaultAddons,
   isPoojaActive,
   isPoojaInHero,
   isPoojaInHeroCard,
@@ -573,13 +571,7 @@ export default function PoojasManager({
   const [newAddonCategory, setNewAddonCategory] = useState("Chadhava Seva");
 
   const allAddonsList = useMemo(() => {
-    if (availableAddons.length > 0) return availableAddons;
-    return defaultAddons.map((da) => ({
-      ...da,
-      assignedPoojaCount: 0,
-      assignedPoojaSlugs: [],
-      assignedPoojaTitles: [],
-    })) as EnrichedAddon[];
+    return availableAddons;
   }, [availableAddons]);
 
   const filteredAvailableAddons = useMemo(() => {
@@ -612,10 +604,7 @@ export default function PoojasManager({
     let live = true;
     fetchCatalog().then((c) => {
       if (live) {
-        const catalogPoojas = c.poojas || [];
-        const hasDemo = catalogPoojas.some((p) => isDemoSlug(p.slug));
-        const resolvedList = hasDemo ? catalogPoojas : [DEMO_POOJA, ...catalogPoojas];
-        setList(resolvedList);
+        setList(c.poojas || []);
         const templePool = Array.isArray(c.allTemples) ? c.allTemples : c.temples;
         if (templePool) setTemples(templePool);
       }
@@ -1218,10 +1207,7 @@ export default function PoojasManager({
     try {
       const c = await fetchCatalog();
       if (c.poojas) {
-        const catalogPoojas = c.poojas;
-        const hasDemo = catalogPoojas.some((p) => isDemoSlug(p.slug));
-        const resolvedList = hasDemo ? catalogPoojas : [DEMO_POOJA, ...catalogPoojas];
-        setList(resolvedList);
+        setList(c.poojas);
       }
       const templePool = Array.isArray(c.allTemples) ? c.allTemples : c.temples;
       if (templePool) setTemples(templePool);

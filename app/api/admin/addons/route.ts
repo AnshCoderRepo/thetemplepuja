@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  findAddonById,
   getAllAddons,
   getResolvedCatalog,
   isValidSessionToken,
@@ -126,9 +127,18 @@ export async function POST(req: NextRequest) {
     // Use existing stable id or generate a new stable slug-based identifier
     const incomingId = String(body._id || body.id || "").trim();
     const id = incomingId || `addon-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-${Date.now().toString(36)}`;
+    const existing = incomingId ? await findAddonById(id) : undefined;
 
     const assignedPoojaSlugs = Array.isArray(body.assignedPoojaSlugs)
       ? Array.from(new Set(body.assignedPoojaSlugs.map((s) => String(s).trim()).filter(Boolean)))
+      : undefined;
+
+    const parentArpanSlugs = Array.isArray(body.parentArpanSlugs)
+      ? Array.from(new Set(body.parentArpanSlugs.map((s) => String(s).trim()).filter(Boolean)))
+      : undefined;
+
+    const sanitizedImages = Array.isArray(body.images)
+      ? Array.from(new Set(body.images.map((s) => String(s || "").trim()).filter(Boolean)))
       : undefined;
 
     const addonRecord: Addon = {
@@ -138,7 +148,15 @@ export async function POST(req: NextRequest) {
       hindiName: body.hindiName?.trim() || undefined,
       teluguName: body.teluguName?.trim() || undefined,
       tamilName: body.tamilName?.trim() || undefined,
+      details: body.details?.trim() || undefined,
+      hindiDetails: body.hindiDetails?.trim() || undefined,
+      teluguDetails: body.teluguDetails?.trim() || undefined,
+      tamilDetails: body.tamilDetails?.trim() || undefined,
       description: body.description?.trim() || "",
+      fullDescription: body.fullDescription?.trim() || undefined,
+      hindiFullDescription: body.hindiFullDescription?.trim() || undefined,
+      teluguFullDescription: body.teluguFullDescription?.trim() || undefined,
+      tamilFullDescription: body.tamilFullDescription?.trim() || undefined,
       hindiDescription: body.hindiDescription?.trim() || undefined,
       teluguDescription: body.teluguDescription?.trim() || undefined,
       tamilDescription: body.tamilDescription?.trim() || undefined,
@@ -151,15 +169,70 @@ export async function POST(req: NextRequest) {
       teluguCategory: body.teluguCategory?.trim() || undefined,
       tamilCategory: body.tamilCategory?.trim() || undefined,
       image: body.image?.trim() || undefined,
+      images: sanitizedImages && sanitizedImages.length > 0 ? sanitizedImages : undefined,
       type: body.type === "addon" ? "addon" : "chadhava",
       badge: body.badge?.trim() || undefined,
       hindiBadge: body.hindiBadge?.trim() || undefined,
+      teluguBadge: body.teluguBadge?.trim() || undefined,
+      tamilBadge: body.tamilBadge?.trim() || undefined,
       assignedPoojaSlugs: assignedPoojaSlugs,
-      createdAt: body.createdAt || now,
+      parentArpanSlugs: parentArpanSlugs,
+      createdAt: body.createdAt || existing?.createdAt || now,
       updatedAt: now,
     };
 
     await saveAddon(addonRecord);
+
+    // If explicit parent Sradha Arpan assignments were submitted, sync sradhaArpanCampaigns in catalog
+    if (parentArpanSlugs !== undefined) {
+      try {
+        const catalog = await getResolvedCatalog();
+        const campaigns = catalog.sradhaArpanCampaigns || [];
+        if (campaigns.length > 0) {
+          let campaignsChanged = false;
+          const targetCampaignSlugs = new Set(parentArpanSlugs.map((s) => s.toLowerCase()));
+          const updatedCampaigns = campaigns.map((campaign) => {
+            const cSlug = String(campaign.slug || campaign.id || "").trim().toLowerCase();
+            const cId = String(campaign.id || "").trim().toLowerCase();
+            const currentOfferings = Array.isArray(campaign.offeringIds) ? [...campaign.offeringIds] : [];
+            const hasCurrent =
+              currentOfferings.includes(id) ||
+              currentOfferings.includes(addonRecord._id) ||
+              currentOfferings.includes(addonRecord.id);
+            const shouldHave = targetCampaignSlugs.has(cSlug) || (Boolean(cId) && targetCampaignSlugs.has(cId));
+
+            if (shouldHave && !hasCurrent) {
+              campaignsChanged = true;
+              return {
+                ...campaign,
+                offeringIds: [...currentOfferings, id],
+                updatedAt: now,
+              };
+            } else if (!shouldHave && hasCurrent) {
+              campaignsChanged = true;
+              return {
+                ...campaign,
+                offeringIds: currentOfferings.filter(
+                  (oid) => oid !== id && oid !== addonRecord._id && oid !== addonRecord.id
+                ),
+                updatedAt: now,
+              };
+            }
+            return campaign;
+          });
+
+          if (campaignsChanged) {
+            await saveCatalogOverrides({ sradhaArpanCampaigns: updatedCampaigns });
+            broadcastRealtime({
+              type: "catalog_updated",
+              section: "sradhaArpanCampaigns",
+            });
+          }
+        }
+      } catch (syncErr) {
+        console.error("[addons-post] Error syncing parent Sradha Arpan campaigns:", syncErr);
+      }
+    }
 
     // If explicit puja assignments were submitted, sync all poojas in catalog
     if (assignedPoojaSlugs !== undefined) {
@@ -250,7 +323,35 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const deleted = await deleteAddon(id.trim());
+    const trimmedId = id.trim();
+    const deleted = await deleteAddon(trimmedId);
+
+    // Clean up offering references from Parent Sradha Arpan campaigns
+    try {
+      const catalog = await getResolvedCatalog();
+      const campaigns = catalog.sradhaArpanCampaigns || [];
+      let campaignsChanged = false;
+      const updatedCampaigns = campaigns.map((c) => {
+        if (!Array.isArray(c.offeringIds) || !c.offeringIds.includes(trimmedId)) {
+          return c;
+        }
+        campaignsChanged = true;
+        return {
+          ...c,
+          offeringIds: c.offeringIds.filter((oid) => oid !== trimmedId),
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      if (campaignsChanged) {
+        await saveCatalogOverrides({ sradhaArpanCampaigns: updatedCampaigns });
+        broadcastRealtime({
+          type: "catalog_updated",
+          section: "sradhaArpanCampaigns",
+        });
+      }
+    } catch (syncErr) {
+      console.error("[addons-delete] Error cleaning up Sradha Arpan references:", syncErr);
+    }
 
     broadcastRealtime({
       type: "catalog_updated",
@@ -260,7 +361,7 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       deleted,
-      id,
+      id: trimmedId,
     });
   } catch (err: any) {
     return NextResponse.json(

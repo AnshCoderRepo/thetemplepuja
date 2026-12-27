@@ -2,28 +2,35 @@ import type { RazorpayOrderStart } from "../types/payment.types";
 
 export async function createRazorpayOrderRemote(input: {
   poojaSlug: string;
+  bookingId?: string;
   packageTier?: string;
   addons?: { id: string; quantity: number }[];
   couponCode: string | null;
   phone: string;
   checkoutAmount?: number;
-}): Promise<RazorpayOrderStart> {
+  useWallet?: boolean;
+  walletAmount?: number;
+}): Promise<RazorpayOrderStart & { paidByWallet?: boolean }> {
   try {
     const res = await fetch("/api/payments/razorpay/order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
     });
-    const body = (await res.json().catch(() => ({}))) as Partial<RazorpayOrderStart>;
+    const body = (await res.json().catch(() => ({}))) as Partial<
+      RazorpayOrderStart & { paidByWallet?: boolean }
+    >;
     if (res.ok && body.configured === false) return { configured: false };
     if (res.ok && body.configured) {
       return {
         configured: true,
+        paidByWallet: body.paidByWallet,
         keyId: body.keyId,
         orderId: body.orderId,
         amount: body.amount,
         subtotal: body.subtotal,
         discount: body.discount,
+        walletApplied: body.walletApplied,
         validatedAddons: body.validatedAddons,
         currency: body.currency,
         receipt: body.receipt,

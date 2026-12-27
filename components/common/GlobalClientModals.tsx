@@ -7,6 +7,11 @@ const BookingModal = dynamic(
   { ssr: false }
 );
 
+const LoginModal = dynamic(
+  () => import("@/features/auth").then((m) => m.LoginModal),
+  { ssr: false }
+);
+
 const FloatingWhatsApp = dynamic(
   () => import("@/features/contact").then((m) => m.FloatingWhatsApp),
   { ssr: false }
@@ -16,6 +21,7 @@ export default function GlobalClientModals() {
   return (
     <>
       <BookingModal />
+      <LoginModal />
       <FloatingWhatsApp />
     </>
   );

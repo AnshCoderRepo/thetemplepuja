@@ -11,16 +11,19 @@ import { ensureDnsPatch } from "./dns-fix";
 ensureDnsPatch();
 
 export type FeedbackStatus = "pending" | "approved" | "rejected";
+export type FeedbackSource = "customer" | "admin";
 
 export interface FeedbackItem {
   id: string;
   name: string;
+  location?: string;
   phone?: string;
   email?: string;
   message: string;
   rating: number; // 1 to 5
   status: FeedbackStatus;
   isFeatured: boolean;
+  source?: FeedbackSource;
   createdAt: string;
   updatedAt: string;
 }
@@ -28,9 +31,11 @@ export interface FeedbackItem {
 export interface PublicFeedbackItem {
   id: string;
   name: string;
+  location?: string;
   message: string;
   rating: number;
   isFeatured: boolean;
+  source?: FeedbackSource;
   createdAt: string;
 }
 
@@ -100,33 +105,48 @@ async function writeLocalFile(items: FeedbackItem[]): Promise<void> {
 }
 
 /**
- * Creates and persists a new devotee feedback entry.
- * Defaults status to 'pending' and isFeatured to false.
+ * Creates and persists a new devotee or admin feedback entry in the unified reviews store.
+ * Customer submissions default to status='pending' and isFeatured=false; admin entries may pass explicit status/isFeatured.
  */
 export async function createFeedback(input: {
   name: string;
+  location?: string;
   phone?: string;
   email?: string;
   message: string;
   rating: number;
+  status?: FeedbackStatus;
+  isFeatured?: boolean;
+  source?: FeedbackSource;
+  id?: string;
+  createdAt?: string;
 }): Promise<FeedbackItem> {
   const cleanName = sanitizeText(input.name).slice(0, 100);
+  const cleanLocation = input.location ? sanitizeText(input.location).slice(0, 120) : undefined;
   const cleanMessage = sanitizeText(input.message).slice(0, 3000);
   const cleanPhone = input.phone ? sanitizeText(input.phone).slice(0, 30) : undefined;
   const cleanEmail = input.email ? sanitizeText(input.email).toLowerCase().slice(0, 120) : undefined;
   const ratingNum = Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5)));
+  const statusVal: FeedbackStatus =
+    input.status && ["pending", "approved", "rejected"].includes(input.status)
+      ? input.status
+      : "pending";
+  const sourceVal: FeedbackSource = input.source === "admin" ? "admin" : "customer";
 
   const now = new Date().toISOString();
+  const createdAt = input.createdAt || now;
   const newItem: FeedbackItem = {
-    id: `fb_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`,
+    id: input.id?.trim() || `fb_${Date.now().toString(36)}_${randomBytes(3).toString("hex")}`,
     name: cleanName || "Devotee",
+    ...(cleanLocation ? { location: cleanLocation } : {}),
     phone: cleanPhone || undefined,
     email: cleanEmail || undefined,
     message: cleanMessage,
     rating: ratingNum,
-    status: "pending",
-    isFeatured: false,
-    createdAt: now,
+    status: statusVal,
+    isFeatured: Boolean(input.isFeatured),
+    source: sourceVal,
+    createdAt,
     updatedAt: now,
   };
 
@@ -149,6 +169,39 @@ export async function createFeedback(input: {
   await writeLocalFile(existing);
 
   return newItem;
+}
+
+function mapDocToPublicFeedback(d: Record<string, unknown>): PublicFeedbackItem {
+  return {
+    id: String(d.id || ""),
+    name: String(d.name || "Devotee"),
+    ...(typeof d.location === "string" && d.location ? { location: d.location } : {}),
+    message: String(d.message || ""),
+    rating: Number(d.rating) || 5,
+    isFeatured: Boolean(d.isFeatured),
+    ...(d.source === "admin" || d.source === "customer" ? { source: d.source } : {}),
+    createdAt: String(d.createdAt || ""),
+  };
+}
+
+function mapDocToFeedbackItem(d: Record<string, unknown>): FeedbackItem {
+  const statusRaw = String(d.status || "pending");
+  const status: FeedbackStatus =
+    statusRaw === "approved" || statusRaw === "rejected" ? statusRaw : "pending";
+  return {
+    id: String(d.id || ""),
+    name: String(d.name || "Devotee"),
+    ...(typeof d.location === "string" && d.location ? { location: d.location } : {}),
+    ...(typeof d.phone === "string" && d.phone ? { phone: d.phone } : {}),
+    ...(typeof d.email === "string" && d.email ? { email: d.email } : {}),
+    message: String(d.message || ""),
+    rating: Number(d.rating) || 5,
+    status,
+    isFeatured: Boolean(d.isFeatured),
+    ...(d.source === "admin" || d.source === "customer" ? { source: d.source } : {}),
+    createdAt: String(d.createdAt || ""),
+    updatedAt: String(d.updatedAt || d.createdAt || ""),
+  };
 }
 
 /**
@@ -177,16 +230,7 @@ export async function getPublicApprovedFeedback(options?: {
         .limit(limit)
         .toArray();
 
-      if (docs && docs.length > 0) {
-        return docs.map((d: any) => ({
-          id: d.id,
-          name: d.name,
-          message: d.message,
-          rating: Number(d.rating) || 5,
-          isFeatured: Boolean(d.isFeatured),
-          createdAt: d.createdAt,
-        }));
-      }
+      return docs.map((d) => mapDocToPublicFeedback(d as unknown as Record<string, unknown>));
     } catch (err) {
       console.warn("[feedback-store] MongoDB getPublicApprovedFeedback error:", err);
     } finally {
@@ -208,14 +252,9 @@ export async function getPublicApprovedFeedback(options?: {
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
-  return approved.slice(0, limit).map((d) => ({
-    id: d.id,
-    name: d.name,
-    message: d.message,
-    rating: Number(d.rating) || 5,
-    isFeatured: Boolean(d.isFeatured),
-    createdAt: d.createdAt,
-  }));
+  return approved
+    .slice(0, limit)
+    .map((d) => mapDocToPublicFeedback(d as unknown as Record<string, unknown>));
 }
 
 /**
@@ -228,26 +267,15 @@ export async function getAdminFeedback(params?: {
   skip?: number;
 }): Promise<{ items: FeedbackItem[]; counts: FeedbackCounts }> {
   let allItems: FeedbackItem[] = [];
+  let loadedFromMongo = false;
   const client = await getMongoClient();
 
   if (client) {
     try {
       const db = client.db(process.env.MONGODB_DB || "templepuja");
       const docs = await db.collection("feedbacks").find({}).sort({ createdAt: -1 }).toArray();
-      if (docs && docs.length > 0) {
-        allItems = docs.map((d: any) => ({
-          id: d.id,
-          name: d.name,
-          phone: d.phone,
-          email: d.email,
-          message: d.message,
-          rating: Number(d.rating) || 5,
-          status: (d.status as FeedbackStatus) || "pending",
-          isFeatured: Boolean(d.isFeatured),
-          createdAt: d.createdAt,
-          updatedAt: d.updatedAt || d.createdAt,
-        }));
-      }
+      allItems = docs.map((d) => mapDocToFeedbackItem(d as unknown as Record<string, unknown>));
+      loadedFromMongo = true;
     } catch (err) {
       console.warn("[feedback-store] MongoDB getAdminFeedback error:", err);
     } finally {
@@ -255,7 +283,7 @@ export async function getAdminFeedback(params?: {
     }
   }
 
-  if (allItems.length === 0) {
+  if (!loadedFromMongo) {
     allItems = await readLocalFile();
   }
 
@@ -291,6 +319,7 @@ export async function getAdminFeedback(params?: {
     filtered = filtered.filter((i) => {
       return (
         i.name.toLowerCase().includes(query) ||
+        (i.location && i.location.toLowerCase().includes(query)) ||
         i.message.toLowerCase().includes(query) ||
         (i.phone && i.phone.toLowerCase().includes(query)) ||
         (i.email && i.email.toLowerCase().includes(query))
@@ -320,7 +349,7 @@ export async function getAdminFeedback(params?: {
  */
 export async function updateFeedbackItem(
   id: string,
-  updates: Partial<Pick<FeedbackItem, "status" | "isFeatured" | "name" | "message" | "rating">>
+  updates: Partial<Pick<FeedbackItem, "status" | "isFeatured" | "name" | "location" | "message" | "rating">>
 ): Promise<FeedbackItem | null> {
   const now = new Date().toISOString();
   const sanitizedUpdates: Record<string, unknown> = {
@@ -336,6 +365,9 @@ export async function updateFeedbackItem(
   if (typeof updates.name === "string" && updates.name.trim()) {
     sanitizedUpdates.name = sanitizeText(updates.name).slice(0, 100);
   }
+  if (typeof updates.location === "string") {
+    sanitizedUpdates.location = sanitizeText(updates.location).slice(0, 120);
+  }
   if (typeof updates.message === "string" && updates.message.trim()) {
     sanitizedUpdates.message = sanitizeText(updates.message).slice(0, 3000);
   }
@@ -343,11 +375,17 @@ export async function updateFeedbackItem(
     sanitizedUpdates.rating = Math.min(5, Math.max(1, Math.round(updates.rating)));
   }
 
+  let mongoUpdated: FeedbackItem | null = null;
   const client = await getMongoClient();
   if (client) {
     try {
       const db = client.db(process.env.MONGODB_DB || "templepuja");
-      await db.collection("feedbacks").updateOne({ id }, { $set: sanitizedUpdates });
+      const result = await db
+        .collection("feedbacks")
+        .findOneAndUpdate({ id }, { $set: sanitizedUpdates }, { returnDocument: "after" });
+      if (result) {
+        mongoUpdated = mapDocToFeedbackItem(result as unknown as Record<string, unknown>);
+      }
     } catch (err) {
       console.warn("[feedback-store] MongoDB updateFeedbackItem error:", err);
     } finally {
@@ -355,27 +393,29 @@ export async function updateFeedbackItem(
     }
   }
 
-  // Update in-memory & local file
+  // Sync in-memory & local file
   const localList = await readLocalFile();
   const target = localList.find((i) => i.id === id);
   if (target) {
     Object.assign(target, sanitizedUpdates);
     await writeLocalFile(localList);
-    return target;
+    return mongoUpdated || target;
   }
 
-  return null;
+  return mongoUpdated;
 }
 
 /**
  * Admin: Delete a feedback item.
  */
 export async function deleteFeedbackItem(id: string): Promise<boolean> {
+  let mongoDeleted = false;
   const client = await getMongoClient();
   if (client) {
     try {
       const db = client.db(process.env.MONGODB_DB || "templepuja");
-      await db.collection("feedbacks").deleteOne({ id });
+      const res = await db.collection("feedbacks").deleteOne({ id });
+      mongoDeleted = res.deletedCount > 0;
     } catch (err) {
       console.warn("[feedback-store] MongoDB deleteFeedbackItem error:", err);
     } finally {
@@ -385,11 +425,11 @@ export async function deleteFeedbackItem(id: string): Promise<boolean> {
 
   const localList = await readLocalFile();
   const filtered = localList.filter((i) => i.id !== id);
-  const deleted = filtered.length !== localList.length;
-  if (deleted) {
+  const localDeleted = filtered.length !== localList.length;
+  if (localDeleted) {
     await writeLocalFile(filtered);
   }
 
-  return deleted;
+  return mongoDeleted || localDeleted;
 }
 

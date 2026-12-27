@@ -29,7 +29,7 @@ export default function PoojaCatalog({
   showViewAll = false,
   viewAllHref = "/book",
 }: PoojaCatalogProps) {
-  const { poojas, temples } = useCatalog();
+  const { poojas, temples, loaded } = useCatalog();
   const { locale } = useI18n();
   // Filter active poojas configured to appear in the public catalog (safe default true)
   const list = activePoojas(poojas).filter((p) => p.showInCatalog !== false);
@@ -174,7 +174,16 @@ export default function PoojaCatalog({
         onResetFilters={resetAllFilters}
       />
 
-      {filteredPoojas.length === 0 ? (
+      {!loaded ? (
+        <div className="mx-auto grid max-w-5xl gap-6 grid-cols-1 md:grid-cols-2">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="h-80 animate-pulse rounded-3xl border border-saffron-100 bg-white/80"
+            />
+          ))}
+        </div>
+      ) : filteredPoojas.length === 0 ? (
         <>
           <div className="rounded-3xl border border-saffron-200/80 bg-white p-10 md:p-14 text-center shadow-card">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-saffron-50 text-3xl shadow-inner border border-saffron-100">

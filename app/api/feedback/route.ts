@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       { success: true, feedback },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120",
+          "Cache-Control": "no-store, must-revalidate",
         },
       }
     );
@@ -74,8 +74,9 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { name, phone, email, message, rating, honeypot } = body as {
+    const { name, location, phone, email, message, rating, honeypot } = body as {
       name?: unknown;
+      location?: unknown;
       phone?: unknown;
       email?: unknown;
       message?: unknown;
@@ -113,13 +114,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Save to store (defaults to status='pending', isFeatured=false)
+    // 4. Save to store (defaults to status='pending', isFeatured=false, source='customer')
     const saved = await createFeedback({
       name: name.trim(),
+      location: typeof location === "string" && location.trim() ? location.trim() : undefined,
       phone: typeof phone === "string" ? phone.trim() : undefined,
       email: typeof email === "string" ? email.trim() : undefined,
       message: message.trim(),
       rating: Math.round(ratingNum),
+      source: "customer",
     });
 
     // Notify connected admin sessions in realtime
