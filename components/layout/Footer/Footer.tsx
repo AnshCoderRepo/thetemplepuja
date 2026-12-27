@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Phone, Mail, MessageCircle, ExternalLink } from "lucide-react";
+import { BrandLogo } from "@/components/common";
 import { useI18n } from "@/components/providers";
 import { SITE_CONFIG, getWhatsAppChannelUrl, getWhatsAppUrl } from "@/lib/config";
 import { useCatalog } from "@/features/catalog";
@@ -94,14 +94,110 @@ export default function Footer() {
     siteContent?.footer?.copyrightText ||
     `© ${new Date().getFullYear()} ${SITE_CONFIG.brandName}. ${t("footer.rights")} ${t("footer.madeWith")}`;
 
+  const footerLabels = {
+    about:
+      locale === "hi"
+        ? "मंदिर पूजा के बारे में"
+        : locale === "te"
+        ? "మా గురించి"
+        : locale === "ta"
+        ? "எங்களைப் பற்றி"
+        : "About Temple Puja",
+    gallery:
+      locale === "hi"
+        ? "हमारी गैलरी"
+        : locale === "te"
+        ? "మా గ్యాలరీ"
+        : locale === "ta"
+        ? "படத்தொகுப்பு"
+        : "Our Gallery",
+    blog: t("nav.blog"),
+    feedback:
+      locale === "hi"
+        ? "प्रतिक्रिया दें"
+        : locale === "te"
+        ? "అభిప్రాయం పంచుకోండి"
+        : locale === "ta"
+        ? "கருத்து பகிரவும்"
+        : "Share Feedback",
+    careHeading:
+      locale === "hi"
+        ? "भक्त सहायता"
+        : locale === "te"
+        ? "భక్తుల సహాయం"
+        : locale === "ta"
+        ? "பக்தர் உதவி"
+        : "Devotee Care",
+    devoteeLogin:
+      locale === "hi"
+        ? "भक्त लॉगिन"
+        : locale === "te"
+        ? "భక్తుల లాగిన్"
+        : locale === "ta"
+        ? "பக்தர் உள்நுழைவு"
+        : "Devotee Login",
+    myBookings:
+      locale === "hi"
+        ? "मेरी बुकिंग व रसीदें"
+        : locale === "te"
+        ? "నా బుకింగ్‌లు & రసీదులు"
+        : locale === "ta"
+        ? "எனது பதிவுகள் & ரசீதுகள்"
+        : "My Bookings & Receipts",
+    contactUs: t("nav.contact"),
+    privacy:
+      locale === "hi"
+        ? "गोपनीयता नीति"
+        : locale === "te"
+        ? "గోప్యతా విధానం"
+        : locale === "ta"
+        ? "தனியுரிமைக் கொள்கை"
+        : "Privacy Policy",
+    terms:
+      locale === "hi"
+        ? "नियम व शर्तें"
+        : locale === "te"
+        ? "నిబంధనలు"
+        : locale === "ta"
+        ? "விதிமுறைகள்"
+        : "Terms & Conditions",
+    refund:
+      locale === "hi"
+        ? "रद्दीकरण व रिफंड"
+        : locale === "te"
+        ? "రద్దు & రిఫండ్"
+        : locale === "ta"
+        ? "ரத்து & பணம் திரும்பப் பெறுதல்"
+        : "Cancellation & Refund",
+    shipping:
+      locale === "hi"
+        ? "प्रसाद वितरण नीति"
+        : locale === "te"
+        ? "ప్రసాద పంపిణీ విధానం"
+        : locale === "ta"
+        ? "பிரசாத விநியோகக் கொள்கை"
+        : "Prasad Delivery Policy",
+    helplineHeading:
+      locale === "hi"
+        ? "24/7 हेल्पलाइन व सहायता"
+        : locale === "te"
+        ? "24/7 హెల్ప్‌లైన్ & సహాయం"
+        : locale === "ta"
+        ? "24/7 உதவி மையம்"
+        : "24/7 Helpline & Care",
+  };
+
   const navLinks = [
-    { label: t("nav.home"), href: "/#home" },
-    { label: "About Temple Puja", href: "/about" },
-    { label: t("nav.bookPooja"), href: "/#poojas" },
+    { label: t("nav.home"), href: "/" },
+    { label: footerLabels.about, href: "/about" },
+    { label: t("nav.bookPooja"), href: "/puja" },
+    ...(SITE_CONFIG.features.showSradhaArpan
+      ? [{ label: t("nav.sradhaArpan"), href: "/sradha-arpan" }]
+      : []),
     { label: t("nav.temples"), href: "/temples" },
-    { label: "Our Gallery", href: "/our-gallery" },
-    { label: "Spiritual Blog", href: "/blog" },
-    { label: "Share Feedback", href: "/#feedback" },
+    { label: footerLabels.gallery, href: "/our-gallery" },
+    { label: footerLabels.blog, href: "/blog" },
+    { label: footerLabels.feedback, href: "/#feedback" },
     { label: t("nav.whyUs"), href: "/#why-us" },
     { label: t("nav.reviews"), href: "/#testimonials" },
     { label: t("nav.faq"), href: "/#faq" },
@@ -118,20 +214,12 @@ export default function Footer() {
         }}
       />
 
-      <div className="container-px relative pb-12">
+      <div className="container-px relative pb-24 md:pb-12">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand & Socials */}
           <div className="space-y-4">
             <Link href="/" className="inline-block group" aria-label={SITE_CONFIG.brandName}>
-              <span className="inline-flex h-12 sm:h-14 w-auto items-center justify-center rounded-2xl bg-white px-3 py-1.5 shadow-soft border border-saffron-300/40 transition-transform duration-300 group-hover:scale-105">
-                <Image
-                  src="/logo.png"
-                  alt={SITE_CONFIG.brandName}
-                  width={200}
-                  height={64}
-                  className="h-9 sm:h-11 w-auto object-contain"
-                />
-              </span>
+              <BrandLogo variant="dark" size="sm" />
             </Link>
             <p className="text-xs leading-relaxed text-cream/70">
               {aboutText}
@@ -231,47 +319,47 @@ export default function Footer() {
           {/* Legal & Account */}
           <div>
             <h4 className="font-display text-sm font-bold text-white mb-4">
-              Devotee Care
+              {footerLabels.careHeading}
             </h4>
             <ul className="space-y-2.5 text-xs text-cream/70">
               <li>
                 <Link href="/login" className="hover:text-saffron-400 transition-colors">
-                  Devotee Login
+                  {footerLabels.devoteeLogin}
                 </Link>
               </li>
               <li>
                 <Link href="/profile" className="hover:text-saffron-400 transition-colors">
-                  My Bookings &amp; Receipts
+                  {footerLabels.myBookings}
                 </Link>
               </li>
               <li>
                 <Link href="/contact" className="hover:text-saffron-400 transition-colors">
-                  Contact Us
+                  {footerLabels.contactUs}
                 </Link>
               </li>
               <li>
                 <Link href="/privacy-policy" className="hover:text-saffron-400 transition-colors">
-                  Privacy Policy
+                  {footerLabels.privacy}
                 </Link>
               </li>
               <li>
                 <Link href="/terms" className="hover:text-saffron-400 transition-colors">
-                  Terms &amp; Conditions
+                  {footerLabels.terms}
                 </Link>
               </li>
               <li>
                 <Link href="/refund-policy" className="hover:text-saffron-400 transition-colors">
-                  Cancellation &amp; Refund
+                  {footerLabels.refund}
                 </Link>
               </li>
               <li>
                 <Link href="/shipping-policy" className="hover:text-saffron-400 transition-colors">
-                  Prasad Delivery Policy
+                  {footerLabels.shipping}
                 </Link>
               </li>
               <li>
                 <Link href="/about" className="hover:text-saffron-400 transition-colors font-medium text-cream/90 hover:underline">
-                  About Temple Puja
+                  {footerLabels.about}
                 </Link>
               </li>
               <li className="pt-2 border-t border-cream/10">
@@ -305,7 +393,7 @@ export default function Footer() {
           {/* Spiritual Care & Direct Helpline */}
           <div>
             <h4 className="font-display text-sm font-bold text-white mb-4">
-              24/7 Helpline &amp; Care
+              {footerLabels.helplineHeading}
             </h4>
             <p className="text-xs text-cream/70 leading-relaxed mb-3">
               Reach our spiritual coordinators directly for sacred muhurat guidance, customized rituals, and verified pandit bookings.

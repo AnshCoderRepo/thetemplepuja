@@ -3,7 +3,7 @@ import type { Coupon } from "@/lib/data";
 export type PaymentTab = "upi" | "card" | "netbanking" | "wallet";
 
 export interface PaymentProof {
-  method?: "upi_qr" | "razorpay" | "simulated";
+  method?: "upi_qr" | "razorpay" | "wallet" | "simulated";
   razorpayOrderId?: string;
   razorpayPaymentId?: string;
   razorpaySignature?: string;
@@ -24,6 +24,7 @@ export interface CheckoutSummary {
   subtotal?: number;
   addonTotal?: number;
   discount: number;
+  walletUsed?: number;
   coupon: AppliedCoupon | null;
   addons?: { id: string; name: string; price: number; quantity: number; emoji?: string }[];
 }
@@ -35,6 +36,7 @@ export interface RazorpayOrderStart {
   amount?: number; // paise
   subtotal?: number;
   discount?: number;
+  walletApplied?: number;
   currency?: string;
   receipt?: string;
   validatedAddons?: { id: string; name: string; price: number; quantity: number; emoji?: string }[];

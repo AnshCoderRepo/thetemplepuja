@@ -66,13 +66,25 @@ export default function BookingChadhavaSection({
           <p className="text-[11px] text-ink-soft">
             {locale === "hi"
               ? "देव चरणों में अर्पित करने हेतु चढ़ावा चुनें।"
+              : locale === "te"
+              ? "పూజలో సమర్పించడానికి పవిత్ర చడవాలను ఎంచుకోండి."
+              : locale === "ta"
+              ? "பூஜையில் சமர்ப்பிக்க புனித காணிக்கைகளைத் தேர்ந்தெடுக்கவும்."
               : "Select sacred offerings to be consecrated during the ritual."}
           </p>
         </div>
 
         {totalCount > 0 && (
           <span className="text-xs font-bold text-saffron-800 bg-saffron-50 px-2.5 py-1 rounded-full border border-saffron-200">
-            {totalCount} Added • +{formatINR(chadhavaTotal)}
+            {totalCount}{" "}
+            {locale === "hi"
+              ? "जोड़ा गया"
+              : locale === "te"
+              ? "జోడించబడింది"
+              : locale === "ta"
+              ? "சேர்க்கப்பட்டது"
+              : "Added"}{" "}
+            • +{formatINR(chadhavaTotal)}
           </span>
         )}
       </div>

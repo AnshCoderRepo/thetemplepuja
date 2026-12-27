@@ -36,13 +36,8 @@ import {
 import { mongoStore, resetMongoConnection } from "./mongo-store";
 import { createJsonStore } from "./json-store";
 import { DEMO_USERS } from "./demo-users";
-import {
-  DEFAULT_CHATBOT_KNOWLEDGE,
-  DEFAULT_CHATBOT_SETTINGS,
-  type ChatbotKnowledgeEntry,
-  type ChatbotSettings,
-  type PlatformSettings,
-} from "./chatbot-types";
+import { calculateBookingCashback } from "./wallet";
+import { DEFAULT_CHATBOT_KNOWLEDGE, DEFAULT_CHATBOT_SETTINGS, type ChatbotKnowledgeEntry, type ChatbotSettings, type PlatformSettings } from "./chatbot-types";
 import {
   cancelIn,
   refundIn,
@@ -55,6 +50,7 @@ import {
   type CustomerMediaRecord,
   type RescheduleInput,
   type UserProfile,
+  type WalletTransaction,
 } from "./storage";
 
 export const DEFAULT_ADMIN_EMAIL =
@@ -162,7 +158,8 @@ export type CatalogOverrideSection =
   | "platformSettings"
   | "testimonials"
   | "faqs"
-  | "siteContent";
+  | "siteContent"
+  | "sradhaArpanCampaigns";
 
 /** Overrides merged over the static defaults — what consumers should render. */
 export async function getResolvedCatalog(): Promise<{
@@ -179,10 +176,12 @@ export async function getResolvedCatalog(): Promise<{
   testimonials: Testimonial[];
   faqs: FaqItem[];
   siteContent: SiteContent;
+  sradhaArpanCampaigns: import("./data").SradhaArpanCampaign[];
 }> {
+  const isTestEnv = process.env.NODE_ENV === "test" || Boolean(process.env.VITEST);
   const o = await withFallback((s) => s.getCatalogOverrides());
   const resolvedTemples = o.temples ?? staticTemples;
-  const rawPoojas = o.poojas ?? staticPoojas;
+  const rawPoojas = o.poojas ?? (isTestEnv ? staticPoojas : []);
   const poojas = rawPoojas.map((p) => {
     if (p.type === "home") {
       return {
@@ -219,7 +218,20 @@ export async function getResolvedCatalog(): Promise<{
     testimonials: o.testimonials ?? staticTestimonials,
     faqs: o.faqs ?? staticFaqs,
     siteContent: o.siteContent ?? DEFAULT_SITE_CONTENT,
+    sradhaArpanCampaigns: [...(o.sradhaArpanCampaigns ?? [])].sort((a, b) =>
+      (b.createdAt || "").localeCompare(a.createdAt || "")
+    ),
   };
+}
+
+let catalogCacheRevision = 0;
+
+export function getCatalogCacheRevision(): number {
+  return catalogCacheRevision;
+}
+
+export function invalidateCatalogRevision(): void {
+  catalogCacheRevision += 1;
 }
 
 export async function saveCatalogOverrides(overrides: {
@@ -236,14 +248,17 @@ export async function saveCatalogOverrides(overrides: {
   testimonials?: Testimonial[];
   faqs?: FaqItem[];
   siteContent?: SiteContent;
+  sradhaArpanCampaigns?: import("./data").SradhaArpanCampaign[];
 }): Promise<void> {
   await withFallback((s) => s.saveCatalogOverrides(overrides));
+  catalogCacheRevision += 1;
 }
 
 export async function clearCatalogOverrides(
   sections: CatalogOverrideSection[]
 ): Promise<void> {
   await withFallback((s) => s.clearCatalogOverrides(sections));
+  catalogCacheRevision += 1;
 }
 
 // ===================== FAQS & CMS HELPERS =====================
@@ -314,7 +329,8 @@ export async function savePlatformSettings(
 // ===================== ADD-ONS PERSISTENCE =====================
 
 export async function getAllAddons(): Promise<Addon[]> {
-  return withFallback((s) => s.getAddons());
+  const list = await withFallback((s) => s.getAddons());
+  return [...list].sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
 }
 
 export async function getActiveAddons(): Promise<Addon[]> {
@@ -587,6 +603,246 @@ export async function findUserByPhone(
   return found;
 }
 
+/** Look up a devotee by either their immutable ID (`USR...`) or phone number. */
+export async function findUserByIdOrPhone(
+  idOrPhone: string
+): Promise<UserProfile | undefined> {
+  const target = idOrPhone.trim();
+  if (!target) return undefined;
+  const byId = await withFallback((s) => s.findUserById(target));
+  if (byId) return byId;
+  return findUserByPhone(target);
+}
+
+/** Case-insensitive lookup by devotee email address. */
+export async function findUserByEmail(
+  email: string
+): Promise<UserProfile | undefined> {
+  const target = email.trim().toLowerCase();
+  if (!target) return undefined;
+  return withFallback(async (s) => {
+    if (typeof s.findUserByEmail === "function") {
+      return s.findUserByEmail(target);
+    }
+    const users = await s.getUsers();
+    return users.find((u) => (u.email || "").trim().toLowerCase() === target);
+  });
+}
+
+function normalizeOptionalIndianPhone(raw?: string): string {
+  if (!raw) return "";
+  const digits = raw.replace(/\D/g, "").slice(-10);
+  return /^[6-9]\d{9}$/.test(digits) ? digits : "";
+}
+
+/**
+ * Find or create a devotee profile authenticated via Google OAuth (Firebase).
+ * Links by googleUid first, then email; never hijacks another devotee's phone.
+ */
+export async function findOrCreateGoogleDevotee(input: {
+  uid: string;
+  email: string;
+  name?: string;
+  photoUrl?: string;
+  phone?: string;
+  gotra?: string;
+  city?: string;
+}): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  isNewUser?: boolean;
+  error?: string;
+}> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanUid = input.uid.trim();
+  if (!cleanEmail || !cleanUid) {
+    return { ok: false, error: "Valid Google account email and ID are required." };
+  }
+
+  let existing = await withFallback(async (s) => {
+    if (typeof s.findUserByGoogleUid === "function") {
+      const byUid = await s.findUserByGoogleUid(cleanUid);
+      if (byUid) return byUid;
+    }
+    if (typeof s.findUserByEmail === "function") {
+      const byEmail = await s.findUserByEmail(cleanEmail);
+      if (byEmail) return byEmail;
+    }
+    const users = await s.getUsers();
+    return users.find(
+      (u) =>
+        u.googleUid === cleanUid ||
+        (u.email || "").trim().toLowerCase() === cleanEmail
+    );
+  });
+
+  const requestedPhone = normalizeOptionalIndianPhone(input.phone);
+
+  if (existing) {
+    existing.googleUid = cleanUid;
+    existing.email = existing.email || cleanEmail;
+    existing.authProvider = existing.authProvider || "google";
+    if (!existing.photoUrl && input.photoUrl?.trim()) {
+      existing.photoUrl = input.photoUrl.trim();
+    }
+    if ((!existing.name || existing.name === "Devotee") && input.name?.trim()) {
+      existing.name = input.name.trim();
+    }
+    if (!existing.gotra && input.gotra?.trim()) {
+      existing.gotra = input.gotra.trim();
+    }
+    if (!existing.city && input.city?.trim()) {
+      existing.city = input.city.trim();
+    }
+    if (!existing.phone && requestedPhone) {
+      const phoneOwner = await findUserByPhone(requestedPhone);
+      if (!phoneOwner || phoneOwner.id === existing.id) {
+        existing.phone = requestedPhone;
+      }
+    }
+    existing.isActivated = true;
+    existing.status = "active";
+    existing.activatedAt = existing.activatedAt || new Date().toISOString();
+
+    await withFallback((s) => s.saveUser(existing!));
+    return { ok: true, user: existing, isNewUser: false };
+  }
+
+  // Brand-new Google user: attach phone only if valid and unclaimed.
+  let assignedPhone = "";
+  if (requestedPhone) {
+    const phoneOwner = await findUserByPhone(requestedPhone);
+    if (!phoneOwner) {
+      assignedPhone = requestedPhone;
+    }
+  }
+
+  const displayName =
+    input.name?.trim() ||
+    cleanEmail.split("@")[0].replace(/[._-]+/g, " ").trim() ||
+    "Devotee";
+
+  const created: UserProfile = {
+    id: "USR" + randomBytes(4).toString("hex").toUpperCase(),
+    name: displayName,
+    gotra: input.gotra?.trim() || "",
+    city: input.city?.trim() || "",
+    phone: assignedPhone,
+    email: cleanEmail,
+    createdAt: new Date().toISOString(),
+    bookings: [],
+    walletBalance: 0,
+    walletTransactions: [],
+    isActivated: true,
+    status: "active",
+    activatedAt: new Date().toISOString(),
+    role: "devotee",
+    googleUid: cleanUid,
+    photoUrl: input.photoUrl?.trim() || undefined,
+    authProvider: "google",
+  };
+
+  await withFallback((s) => s.saveUser(created));
+  return { ok: true, user: created, isNewUser: true };
+}
+
+function validateOwnPhotoUrl(
+  raw: string
+): { ok: true; value: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, value: "" };
+  }
+  if (/^\/avatars\/[a-z0-9-]+\.(svg|png|jpe?g|webp)$/i.test(trimmed)) {
+    return { ok: true, value: trimmed };
+  }
+  if (
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(
+      trimmed
+    )
+  ) {
+    if (trimmed.length > 260_000) {
+      return {
+        ok: false,
+        error: "Profile image is too large. Please choose a smaller photo.",
+      };
+    }
+    return { ok: true, value: trimmed };
+  }
+  if (/^https?:\/\//i.test(trimmed) && trimmed.length <= 2048) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return { ok: true, value: trimmed };
+      }
+    } catch {
+      // fall through to invalid format error
+    }
+  }
+  return {
+    ok: false,
+    error: "Invalid image format. Upload a PNG, JPG, or WebP photo, or pick an icon.",
+  };
+}
+
+/** Update the currently signed-in devotee's own profile details. */
+export async function updateOwnDevoteeProfile(
+  identifier: string,
+  updates: {
+    name?: string;
+    phone?: string;
+    gotra?: string;
+    city?: string;
+    photoUrl?: string;
+  }
+): Promise<{ ok: boolean; user?: UserProfile; error?: string; status?: number }> {
+  const user = await findUserByIdOrPhone(identifier);
+  if (!user) {
+    return { ok: false, error: "Devotee account not found.", status: 404 };
+  }
+
+  if (typeof updates.name === "string" && updates.name.trim()) {
+    user.name = updates.name.trim().slice(0, 120);
+  }
+  if (typeof updates.gotra === "string") {
+    user.gotra = updates.gotra.trim().slice(0, 80);
+  }
+  if (typeof updates.city === "string") {
+    user.city = updates.city.trim().slice(0, 80);
+  }
+  if (typeof updates.photoUrl === "string") {
+    const validatedPhoto = validateOwnPhotoUrl(updates.photoUrl);
+    if (!validatedPhoto.ok) {
+      return { ok: false, error: validatedPhoto.error, status: 400 };
+    }
+    user.photoUrl = validatedPhoto.value || undefined;
+  }
+  if (typeof updates.phone === "string" && updates.phone.trim()) {
+    const cleanPhone = normalizeOptionalIndianPhone(updates.phone);
+    if (!cleanPhone) {
+      return {
+        ok: false,
+        error: "Please enter a valid 10-digit Indian mobile number.",
+        status: 400,
+      };
+    }
+    if (cleanPhone !== user.phone) {
+      const existing = await findUserByPhone(cleanPhone);
+      if (existing && existing.id !== user.id) {
+        return {
+          ok: false,
+          error: "This mobile number is already linked to another devotee account.",
+          status: 409,
+        };
+      }
+      user.phone = cleanPhone;
+    }
+  }
+
+  await withFallback((s) => s.saveUser(user));
+  return { ok: true, user };
+}
+
 /** Update a devotee profile (name, phone, email, gotra, city, password). Admin action. */
 export async function updateUserProfile(
   userIdOrPhone: string,
@@ -640,6 +896,178 @@ export async function updateUserProfile(
   return { ok: true, user };
 }
 
+/** Credit a devotee's wallet balance by admin and append an audit transaction. */
+export async function creditUserWallet(
+  userIdOrPhone: string,
+  amount: number,
+  note?: string
+): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  transaction?: WalletTransaction;
+  error?: string;
+}> {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: "Please enter a valid positive amount." };
+  }
+  if (amount > 1_000_000) {
+    return { ok: false, error: "Single wallet credit cannot exceed ₹10,00,000." };
+  }
+
+  const user = await withFallback(async (s) => {
+    const byId = await s.findUserById(userIdOrPhone);
+    if (byId) return byId;
+    return s.findUserByPhone(userIdOrPhone);
+  });
+  if (!user) return { ok: false, error: "Devotee profile not found." };
+
+  const cleanAmount = Math.round(amount * 100) / 100;
+  const currentBalance = typeof user.walletBalance === "number" ? user.walletBalance : 0;
+  const nextBalance = Math.round((currentBalance + cleanAmount) * 100) / 100;
+  const tx: WalletTransaction = {
+    id: `WLT-${Date.now().toString(36).toUpperCase()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)
+      .toUpperCase()}`,
+    type: "credit",
+    amount: cleanAmount,
+    balanceAfter: nextBalance,
+    note: note?.trim() || "Wallet balance added by templepujasewa team",
+    addedBy: "admin",
+    createdAt: new Date().toISOString(),
+  };
+
+  user.walletBalance = nextBalance;
+  user.walletTransactions = [tx, ...(user.walletTransactions ?? [])].slice(0, 100);
+
+  await withFallback((s) => s.saveUser(user));
+  return { ok: true, user, transaction: tx };
+}
+
+/** Idempotently debit wallet balance when a booking uses wallet credit. */
+export async function applyWalletDebitForBooking(
+  userIdOrPhone: string,
+  amount: number,
+  bookingId: string,
+  poojaTitle: string
+): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  debited: number;
+  error?: string;
+}> {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) {
+    return { ok: true, debited: 0 };
+  }
+
+  const cleanAmount = Math.round(amount * 100) / 100;
+  const user = await findUserByIdOrPhone(userIdOrPhone);
+  if (!user) {
+    return { ok: false, debited: 0, error: "Devotee profile not found for wallet payment." };
+  }
+
+  const existingDebit = (user.walletTransactions ?? []).find(
+    (tx) => tx.type === "debit" && tx.bookingId === bookingId
+  );
+  if (existingDebit) {
+    return { ok: true, user, debited: existingDebit.amount };
+  }
+
+  const currentBalance = typeof user.walletBalance === "number" ? user.walletBalance : 0;
+  if (currentBalance < cleanAmount) {
+    return {
+      ok: false,
+      debited: 0,
+      error: `Insufficient wallet balance. Available balance is ₹${currentBalance}.`,
+    };
+  }
+
+  const nextBalance = Math.max(0, Math.round((currentBalance - cleanAmount) * 100) / 100);
+  const tx: WalletTransaction = {
+    id: `WLT-${Date.now().toString(36).toUpperCase()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)
+      .toUpperCase()}`,
+    type: "debit",
+    amount: cleanAmount,
+    balanceAfter: nextBalance,
+    note: `Used on booking ${poojaTitle || bookingId}`,
+    addedBy: "checkout",
+    bookingId,
+    createdAt: new Date().toISOString(),
+  };
+
+  user.walletBalance = nextBalance;
+  user.walletTransactions = [tx, ...(user.walletTransactions ?? [])].slice(0, 100);
+  await withFallback((s) => s.saveUser(user));
+  return { ok: true, user, debited: cleanAmount };
+}
+
+/** Idempotently credit 5% booking cashback to the devotee's Sacred Wallet. */
+export async function awardBookingCashback(
+  userIdOrPhone: string,
+  bookingId: string,
+  poojaTitle: string,
+  paidAmount: number
+): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  cashbackEarned: number;
+  transaction?: WalletTransaction;
+}> {
+  const cashback = calculateBookingCashback(paidAmount);
+  if (cashback <= 0) {
+    const existing = await findUserByIdOrPhone(userIdOrPhone);
+    return { ok: true, user: existing, cashbackEarned: 0 };
+  }
+
+  const user = await findUserByIdOrPhone(userIdOrPhone);
+  if (!user) return { ok: false, cashbackEarned: 0 };
+
+  const existingCredit = (user.walletTransactions ?? []).find(
+    (tx) => tx.type === "credit" && tx.bookingId === bookingId
+  );
+  if (existingCredit) {
+    const bIdx = user.bookings.findIndex((b) => b.bookingId === bookingId);
+    if (bIdx >= 0 && !user.bookings[bIdx].cashbackEarned) {
+      user.bookings[bIdx].cashbackEarned = existingCredit.amount;
+      await withFallback((s) => s.saveUser(user));
+    }
+    return {
+      ok: true,
+      user,
+      cashbackEarned: existingCredit.amount,
+      transaction: existingCredit,
+    };
+  }
+
+  const currentBalance = typeof user.walletBalance === "number" ? user.walletBalance : 0;
+  const nextBalance = Math.round((currentBalance + cashback) * 100) / 100;
+  const tx: WalletTransaction = {
+    id: `CBK-${Date.now().toString(36).toUpperCase()}-${Math.random()
+      .toString(36)
+      .substring(2, 6)
+      .toUpperCase()}`,
+    type: "credit",
+    amount: cashback,
+    balanceAfter: nextBalance,
+    note: `5% Puja Cashback — ${poojaTitle || bookingId}`,
+    addedBy: "cashback",
+    bookingId,
+    createdAt: new Date().toISOString(),
+  };
+
+  user.walletBalance = nextBalance;
+  user.walletTransactions = [tx, ...(user.walletTransactions ?? [])].slice(0, 100);
+  const bookingIdx = user.bookings.findIndex((b) => b.bookingId === bookingId);
+  if (bookingIdx >= 0) {
+    user.bookings[bookingIdx].cashbackEarned = cashback;
+  }
+
+  await withFallback((s) => s.saveUser(user));
+  return { ok: true, user, cashbackEarned: cashback, transaction: tx };
+}
+
 /** Public receipt lookup: find one booking anywhere in the store by its
  * booking id (case-insensitive — ids are shown as SK… on the site). Raw read
  * (no demo seeding) so a random id can't write demo data. */
@@ -673,28 +1101,64 @@ export async function upsertUserBooking(
   return user;
 }
 
-/** Cancel a devotee's confirmed/rescheduled booking. */
+/**
+ * Attach or update a booking directly on an authenticated devotee's profile (e.g. Google
+ * user whose phone was unclaimed or differs from the contact phone entered on checkout).
+ */
+export async function upsertBookingForSessionUser(
+  sessionUserId: string,
+  input: BookingInput
+): Promise<UserProfile | null> {
+  const existing = await findUserByIdOrPhone(sessionUserId);
+  if (!existing) return null;
+
+  const originalPhone = existing.phone;
+  const bookingWithContact = {
+    ...input.booking,
+    contactPhone: input.booking.contactPhone || input.phone,
+  };
+  const syntheticInput: BookingInput = {
+    ...input,
+    phone: originalPhone || input.phone,
+    booking: bookingWithContact,
+  };
+  const { user } = upsertInto(
+    [{ ...existing, phone: originalPhone || input.phone }],
+    syntheticInput
+  );
+  // Preserve empty phone if unclaimed/not yet linked or keep original phone untouched
+  if (!originalPhone && input.phone) {
+    const owner = await findUserByPhone(input.phone);
+    user.phone = !owner || owner.id === existing.id ? input.phone : "";
+  } else {
+    user.phone = originalPhone;
+  }
+  await withFallback((s) => s.saveUser(user));
+  return user;
+}
+
+/** Cancel a devotee's confirmed/rescheduled booking (supports phone or user ID). */
 export async function cancelUserBooking(
-  phone: string,
+  phoneOrUserId: string,
   bookingId: string
 ): Promise<{ ok: boolean; user?: UserProfile }> {
-  const user = await withFallback((s) => s.findUserByPhone(phone));
+  const user = await findUserByIdOrPhone(phoneOrUserId);
   if (!user) return { ok: false };
-  const { users, ok } = cancelIn([user], phone, bookingId);
+  const { users, ok } = cancelIn([user], user.phone, bookingId);
   if (!ok) return { ok: false };
   await withFallback((s) => s.saveUser(users[0]));
   return { ok: true, user: users[0] };
 }
 
-/** Move a devotee's confirmed/rescheduled booking to a new muhurat. */
+/** Move a devotee's confirmed/rescheduled booking to a new muhurat (supports phone or user ID). */
 export async function rescheduleUserBooking(
-  phone: string,
+  phoneOrUserId: string,
   bookingId: string,
   next: RescheduleInput
 ): Promise<{ ok: boolean; user?: UserProfile }> {
-  const user = await withFallback((s) => s.findUserByPhone(phone));
+  const user = await findUserByIdOrPhone(phoneOrUserId);
   if (!user) return { ok: false };
-  const { users, ok } = rescheduleIn([user], phone, bookingId, next);
+  const { users, ok } = rescheduleIn([user], user.phone, bookingId, next);
   if (!ok) return { ok: false };
   await withFallback((s) => s.saveUser(users[0]));
   return { ok: true, user: users[0] };

@@ -13,10 +13,15 @@ export async function GET(
   const { bookingId } = await params;
   const phone = req.nextUrl.searchParams.get("phone") ?? "";
   const found = await findBookingById(bookingId);
-  if (
-    !found ||
-    normalizePhone(found.user.phone) !== normalizePhone(phone)
-  ) {
+  const targetPhone = normalizePhone(phone);
+  const matchesHolder =
+    Boolean(found?.user.phone) &&
+    normalizePhone(found!.user.phone) === targetPhone;
+  const matchesBookingContact =
+    Boolean(found?.booking.contactPhone) &&
+    normalizePhone(found!.booking.contactPhone!) === targetPhone;
+
+  if (!found || (!matchesHolder && !matchesBookingContact)) {
     return NextResponse.json(
       { error: "No booking found for that id and mobile number." },
       { status: 404 }
@@ -27,7 +32,7 @@ export async function GET(
     booking,
     holder: {
       name: user.name,
-      phone: user.phone,
+      phone: user.phone || booking.contactPhone || "",
       gotra: user.gotra,
       city: user.city,
     },

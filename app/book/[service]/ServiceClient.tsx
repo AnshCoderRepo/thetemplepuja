@@ -17,7 +17,7 @@ import {
   Camera,
 } from "lucide-react";
 import { useBookingModal, useI18n } from "@/components/providers";
-import { ImagePreviewModal, LanguageToggle, PoojaImage } from "@/components/common";
+import { ImagePreviewModal, PoojaImage } from "@/components/common";
 import { PoojaCatalog, useCatalog } from "@/features/catalog";
 import { getCatalogSiteContent } from "@/lib/catalog";
 import { SITE_CONFIG } from "@/lib/config";
@@ -338,7 +338,7 @@ function ServiceInner({ service }: { service: string }) {
   return (
     <div className="min-h-screen bg-[#FFFDF9] pt-20 pb-28 sm:pt-32 md:pt-40 lg:pt-44 sm:pb-32">
       <div className="container-px mx-auto max-w-6xl space-y-6">
-        {/* Breadcrumb Navigation + Global Language Switcher */}
+        {/* Breadcrumb Navigation */}
         <div className="flex items-center justify-between gap-3 text-xs text-ink-soft">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 flex-wrap">
             <Link href="/" className="hover:text-saffron-700 transition-colors">
@@ -353,7 +353,6 @@ function ServiceInner({ service }: { service: string }) {
               {locTitle}
             </span>
           </nav>
-          <LanguageToggle />
         </div>
 
         {/* Two Column Layout: Banner on Left, Details on Right */}

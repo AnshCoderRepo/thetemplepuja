@@ -24,7 +24,6 @@ import GalleryManager from "@/components/admin/GalleryManager";
 import CustomerProfileModal, { type ProfileTab } from "@/components/admin/CustomerProfileModal";
 import RefundRequestsManager from "@/components/admin/RefundRequestsManager";
 import FeedbackManager from "@/components/admin/FeedbackManager";
-import TestimonialsManager from "@/components/admin/TestimonialsManager";
 import FaqManager from "@/components/admin/FaqManager";
 import CmsManager from "@/components/admin/CmsManager";
 
@@ -69,12 +68,11 @@ export default function AdminDashboard({
   return (
     <div className="min-h-screen bg-slate-50/50 flex">
       {/* Desktop Persistent Left Sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 left-0 bg-white border-r border-saffron-100 z-30 shadow-sm">
+      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 left-0 bg-white border-r border-saffron-100 z-30 shadow-sm overflow-hidden">
         <AdminSidebar
           currentTab={tab}
           onTabSelect={setTab}
           adminEmail={adminEmail}
-          onLogout={onLogout}
         />
       </aside>
 
@@ -85,7 +83,7 @@ export default function AdminDashboard({
             className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative flex w-72 max-w-[80vw] flex-col bg-white shadow-2xl z-10 animate-fadeIn">
+          <aside className="relative flex h-full w-72 max-w-[80vw] flex-col bg-white shadow-2xl z-10 animate-fadeIn overflow-hidden">
             <AdminSidebar
               currentTab={tab}
               onTabSelect={(newTab: AdminTab) => {
@@ -93,7 +91,6 @@ export default function AdminDashboard({
                 setMobileMenuOpen(false);
               }}
               adminEmail={adminEmail}
-              onLogout={onLogout}
             />
           </aside>
         </div>

@@ -75,11 +75,19 @@ export interface FooterContentConfig {
   copyrightText?: string;
 }
 
+export interface SradhaArpanConfig {
+  bannerImage?: string;
+  badgeText?: string;
+  title?: string;
+  subtitle?: string;
+}
+
 export interface SiteContent {
   announcementStrip?: AnnouncementStripConfig;
   hero?: HeroContentConfig;
   vedicAssurances?: VedicAssurancesConfig;
   footer?: FooterContentConfig;
+  sradhaArpan?: SradhaArpanConfig;
 }
 
 export const DEFAULT_VEDIC_ASSURANCES: VedicAssuranceItem[] = [
@@ -174,7 +182,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     hindiCtaText: "पूजाएं देखें",
     teluguCtaText: "పూజలను అన్వేషించండి",
     tamilCtaText: "பூஜைகளை ஆராயுங்கள்",
-    ctaLink: "/#poojas",
+    ctaLink: "/puja",
     featuredPujaSlug: "satyanarayan-katha",
     featuredPujaCardSlug: "satyanarayan-katha",
   },

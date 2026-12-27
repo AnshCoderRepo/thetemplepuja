@@ -1,11 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Check, Sparkles, Shield, Flame } from "lucide-react";
-import { useBookingModal } from "@/components/providers";
+import { useBookingModal, useI18n } from "@/components/providers";
+import { fetchPujaPackages } from "@/lib/api";
 import type { Pooja } from "@/lib/data";
 import { formatINR } from "@/lib/format";
 import { trackBookingStart } from "@/lib/meta-pixel";
 import { trackBookingCtaClick } from "@/lib/gtag";
+import type { PackageTier } from "@/features/bookings/types/booking.types";
+import {
+  getPackageTierId,
+  resolvePujaPackages,
+  type PoojaPackageItem,
+} from "../services/puja-packages";
 
 interface PujaPackagesProps {
   pooja: Pooja;
@@ -13,71 +21,49 @@ interface PujaPackagesProps {
 }
 
 export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
+  const { locale } = useI18n();
   const { openBooking } = useBookingModal();
+  const [dynamicPackages, setDynamicPackages] = useState<PoojaPackageItem[]>([]);
 
-  const handleSelectPackage = (packageId?: string) => {
+  useEffect(() => {
+    let live = true;
+    fetchPujaPackages(pooja.slug)
+      .then((res) => {
+        if (!live) return;
+        if (res.ok && Array.isArray(res.packages) && res.packages.length > 0) {
+          setDynamicPackages(res.packages as PoojaPackageItem[]);
+        }
+      })
+      .catch(() => {
+        // Fallback to embedded or default packages
+      });
+    return () => {
+      live = false;
+    };
+  }, [pooja.slug]);
+
+  const packagesToDisplay = resolvePujaPackages(pooja, dynamicPackages);
+  const hasCustomPackages =
+    dynamicPackages.length > 0 || Boolean(pooja.packages && pooja.packages.length > 0);
+
+  const handleSelectPackage = (pkg: PoojaPackageItem) => {
+    const pkgId = getPackageTierId(pkg);
     trackBookingStart({
       content_name: pooja.title,
       content_ids: [pooja.slug],
-      value: pooja.price,
+      value: pkg.price,
       currency: "INR",
     });
     trackBookingCtaClick({
       slug: pooja.slug,
       title: pooja.title,
-      location: packageId || "Standard Package",
+      location: pkg.name || "Standard Package",
     });
-    openBooking(pooja.slug);
+    openBooking(pooja.slug, {
+      packageTier: (pkgId || "individual-sankalp") as PackageTier,
+      step: 2,
+    });
   };
-
-  // Generate sensible multi-tier packages if custom packages are not set
-  const rawPackages = pooja.packages && pooja.packages.length > 0 ? pooja.packages : null;
-
-  const defaultTiers = [
-    {
-      id: "individual-sankalp",
-      name: "Individual Gotra Sankalp",
-      price: pooja.price,
-      description: "Dedicated sankalp for 1 devotee with name & gotra by the Shastri ji.",
-      benefits: [
-        "Single Devotee Gotra & Name Sankalp",
-        "Full Mantra Japa & Mukhya Puja",
-        "HD Video Recording of the ceremony",
-        "Blessed Consecrated Prasad sent to home",
-      ],
-      isPopular: false,
-    },
-    {
-      id: "family-havan-seva",
-      name: "Family Havan Seva",
-      price: Math.round(pooja.price * 1.8),
-      description: "Complete family gotra sankalp with sacred havan and special prasad.",
-      benefits: [
-        "Up to 6 Family Members Gotra & Names in Sankalp",
-        "Vedic Havan with Pure Cow Ghee & Sacred Samagri",
-        "Live Streaming / HD Ceremony Video",
-        "Grand Blessed Prasad Box (Maha Prasad + Raksha Sutra)",
-        "Priority Pandit Coordination Support",
-      ],
-      isPopular: true,
-    },
-    {
-      id: "sampoorna-maha-seva",
-      name: "Sampoorna Maha Seva",
-      price: Math.round(pooja.price * 3.2),
-      description: "Grand ritual including special chadhava, brahmin bhojan & complete archana.",
-      benefits: [
-        "Comprehensive Family Sankalp & Archana",
-        "Extended Mantra Japa with Multiple Brahmins",
-        "Brahmin Bhojan & Dakshina on your behalf",
-        "Grand Sanctified Prasad + Blessed Deity Idol / Coin",
-        "Dedicated VIP Live Broadcast & Coordination",
-      ],
-      isPopular: false,
-    },
-  ];
-
-  const packagesToDisplay = rawPackages || defaultTiers;
 
   return (
     <section id="packages" className="scroll-mt-24 space-y-6">
@@ -96,8 +82,12 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
         {packagesToDisplay.map((pkg, idx) => {
-          const isFeatured = pkg.isPopular || idx === 1;
-          const pkgBenefits = pkg.benefits && pkg.benefits.length > 0 ? pkg.benefits : [
+          const isFeatured = pkg.isPopular || pkg.badge === "Popular" || (!hasCustomPackages && idx === 1);
+          const pkgName = locale === "hi" && pkg.hindiName ? pkg.hindiName : pkg.name;
+          const pkgDesc =
+            locale === "hi" && pkg.hindiDescription ? pkg.hindiDescription : pkg.description;
+          const rawBenefits = pkg.benefits || pkg.features;
+          const pkgBenefits = rawBenefits && rawBenefits.length > 0 ? rawBenefits : [
             "Devotee Name & Gotra in Vedic Sankalp",
             "Mukhya Puja by Certified Purohit",
             "HD Video Proof / Live Broadcast",
@@ -109,7 +99,7 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
               key={pkg.id || idx}
               className={`relative flex flex-col justify-between rounded-3xl p-6 sm:p-7 transition-all duration-300 ${
                 isFeatured
-                  ? "border-2 border-saffron-500 bg-gradient-to-b from-white via-saffron-50/30 to-amber-50/20 shadow-glow scale-[1.02] z-10"
+                  ? "border-2 border-saffron-500 bg-gradient-to-b from-white via-saffron-50/30 to-amber-50/20 shadow-glow md:scale-[1.02] z-10"
                   : "border border-saffron-200/90 bg-white shadow-card hover:border-saffron-400"
               }`}
             >
@@ -122,10 +112,10 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
 
               <div>
                 <h3 className="font-display text-lg sm:text-xl font-bold text-slate-900">
-                  {pkg.name}
+                  {pkgName}
                 </h3>
                 <p className="mt-1 text-xs text-ink-soft min-h-[32px]">
-                  {pkg.description}
+                  {pkgDesc}
                 </p>
 
                 <div className="mt-4 flex items-baseline gap-1 border-b border-saffron-100 pb-4">
@@ -150,8 +140,8 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
               <div className="mt-7 pt-4 border-t border-saffron-100">
                 <button
                   type="button"
-                  onClick={() => handleSelectPackage(pkg.id)}
-                  className={`w-full py-3 px-4 rounded-xl font-bold text-sm transition-all shadow-sm ${
+                  onClick={() => handleSelectPackage(pkg)}
+                  className={`w-full py-2.5 sm:py-3 px-4 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all shadow-sm ${
                     isFeatured
                       ? "btn-primary shadow-md hover:shadow-lg"
                       : "bg-saffron-50 text-saffron-900 border border-saffron-300 hover:bg-saffron-500 hover:text-white"

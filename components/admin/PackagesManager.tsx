@@ -14,12 +14,14 @@ import {
   User,
   HeartHandshake,
   ExternalLink,
+  Sparkles,
 } from "lucide-react";
 import {
   fetchAdminPackages,
   saveAdminPackage,
   deleteAdminPackage,
 } from "@/lib/api";
+import { translateFieldsToAllLanguages } from "@/lib/translate-client";
 import { formatINR } from "@/lib/format";
 import {
   Field,
@@ -36,12 +38,16 @@ export interface PackageDraft {
   id?: string;
   name: string;
   hindiName?: string;
+  teluguName?: string;
+  tamilName?: string;
   price: string;
   originalPrice?: string;
   devoteeLimit: number;
   badge?: string;
   description?: string;
   hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
   features: string[];
   status: "draft" | "active";
   attachedPoojaSlugs: string[];
@@ -50,12 +56,16 @@ export interface PackageDraft {
 const emptyDraft: PackageDraft = {
   name: "",
   hindiName: "",
+  teluguName: "",
+  tamilName: "",
   price: "1101",
   originalPrice: "",
   devoteeLimit: 1,
   badge: "",
   description: "",
   hindiDescription: "",
+  teluguDescription: "",
+  tamilDescription: "",
   features: ["1 Devotee Gotra & Name Sankalp"],
   status: "active",
   attachedPoojaSlugs: ["all"],
@@ -82,6 +92,8 @@ export default function PackagesManager({
   const [draft, setDraft] = useState<PackageDraft | null>(null);
   const [featureInput, setFeatureInput] = useState("");
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [activeLangTab, setActiveLangTab] = useState<"hi" | "te" | "ta">("hi");
 
   const loadPackages = useCallback(async () => {
     setLoading(true);
@@ -133,17 +145,54 @@ export default function PackagesManager({
       id: pkg.id || pkg._id,
       name: pkg.name || "",
       hindiName: pkg.hindiName || "",
+      teluguName: pkg.teluguName || "",
+      tamilName: pkg.tamilName || "",
       price: String(pkg.price || 0),
       originalPrice: pkg.originalPrice ? String(pkg.originalPrice) : "",
       devoteeLimit: pkg.devoteeLimit || 1,
       badge: pkg.badge || "",
       description: pkg.description || "",
       hindiDescription: pkg.hindiDescription || "",
+      teluguDescription: pkg.teluguDescription || "",
+      tamilDescription: pkg.tamilDescription || "",
       features: Array.isArray(pkg.features) ? [...pkg.features] : [],
       status: pkg.status === "draft" ? "draft" : "active",
       attachedPoojaSlugs: Array.isArray(pkg.attachedPoojaSlugs) ? [...pkg.attachedPoojaSlugs] : ["all"],
     });
     setFeatureInput("");
+  };
+
+  const handleAutoTranslatePackage = async () => {
+    if (!draft || !draft.name.trim()) {
+      setError("Please fill in the English Package Name first before translating.");
+      return;
+    }
+    setIsTranslating(true);
+    setError(null);
+    try {
+      const translations = await translateFieldsToAllLanguages({
+        name: draft.name.trim(),
+        description: (draft.description || "").trim(),
+      });
+      setDraft((prev) =>
+        prev
+          ? {
+              ...prev,
+              hindiName: translations.hi?.name || prev.hindiName,
+              teluguName: translations.te?.name || prev.teluguName,
+              tamilName: translations.ta?.name || prev.tamilName,
+              hindiDescription: translations.hi?.description || prev.hindiDescription,
+              teluguDescription: translations.te?.description || prev.teluguDescription,
+              tamilDescription: translations.ta?.description || prev.tamilDescription,
+            }
+          : prev
+      );
+    } catch (err) {
+      console.error("[PackagesManager] Translation error:", err);
+      setError("Failed to translate package fields. Please try again.");
+    } finally {
+      setIsTranslating(false);
+    }
   };
 
   const handleAddFeature = () => {
@@ -185,12 +234,16 @@ export default function PackagesManager({
       id: draft.id,
       name,
       hindiName: draft.hindiName?.trim() || undefined,
+      teluguName: draft.teluguName?.trim() || undefined,
+      tamilName: draft.tamilName?.trim() || undefined,
       price,
       originalPrice: draft.originalPrice ? Number(draft.originalPrice) : undefined,
       devoteeLimit: Number(draft.devoteeLimit) || 1,
       badge: draft.badge?.trim() || undefined,
       description: draft.description?.trim() || undefined,
       hindiDescription: draft.hindiDescription?.trim() || undefined,
+      teluguDescription: draft.teluguDescription?.trim() || undefined,
+      tamilDescription: draft.tamilDescription?.trim() || undefined,
       features: draft.features,
       status: draft.status,
       attachedPoojaSlugs: draft.attachedPoojaSlugs,
@@ -214,6 +267,7 @@ export default function PackagesManager({
     const nextStatus = pkg.status === "active" ? "draft" : "active";
     const res = await saveAdminPackage(
       {
+        ...pkg,
         _id: pkg._id || pkg.id,
         id: pkg.id || pkg._id,
         name: pkg.name,
@@ -578,6 +632,110 @@ export default function PackagesManager({
                   placeholder="Detail the vidhi, sankalp, or blessings included in this package..."
                 />
               </Field>
+
+              {/* AI Auto-Translate & Multi-language Translations */}
+              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-bold text-indigo-950">
+                      Multi-Language Translations (HI / TE / TA)
+                    </p>
+                    <p className="text-[11px] text-indigo-800/80">
+                      Auto-translate package name and description using AI or customize manually.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isTranslating}
+                    onClick={handleAutoTranslatePackage}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:from-indigo-700 hover:to-purple-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>{isTranslating ? "Translating..." : "AI Auto-Translate"}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 border-b border-indigo-200/70 pb-2">
+                  {([
+                    { id: "hi", label: "Hindi (हिंदी)" },
+                    { id: "te", label: "Telugu (తెలుగు)" },
+                    { id: "ta", label: "Tamil (தமிழ்)" },
+                  ] as const).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveLangTab(tab.id)}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                        activeLangTab === tab.id
+                          ? "bg-indigo-600 text-white"
+                          : "bg-white text-indigo-900 hover:bg-indigo-100/70 border border-indigo-200/70"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {activeLangTab === "hi" && (
+                  <div className="space-y-2.5">
+                    <Field label="Hindi Package Name">
+                      <TextInput
+                        value={draft.hindiName || ""}
+                        onChange={(e) => setDraft({ ...draft, hindiName: e.target.value })}
+                        placeholder="हिंदी पैकेज नाम"
+                      />
+                    </Field>
+                    <Field label="Hindi Package Description">
+                      <TextAreaInput
+                        rows={2}
+                        value={draft.hindiDescription || ""}
+                        onChange={(e) => setDraft({ ...draft, hindiDescription: e.target.value })}
+                        placeholder="हिंदी पैकेज विवरण"
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                {activeLangTab === "te" && (
+                  <div className="space-y-2.5">
+                    <Field label="Telugu Package Name">
+                      <TextInput
+                        value={draft.teluguName || ""}
+                        onChange={(e) => setDraft({ ...draft, teluguName: e.target.value })}
+                        placeholder="తెలుగు ప్యాకేజీ పేరు"
+                      />
+                    </Field>
+                    <Field label="Telugu Package Description">
+                      <TextAreaInput
+                        rows={2}
+                        value={draft.teluguDescription || ""}
+                        onChange={(e) => setDraft({ ...draft, teluguDescription: e.target.value })}
+                        placeholder="తెలుగు ప్యాకేజీ వివరణ"
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                {activeLangTab === "ta" && (
+                  <div className="space-y-2.5">
+                    <Field label="Tamil Package Name">
+                      <TextInput
+                        value={draft.tamilName || ""}
+                        onChange={(e) => setDraft({ ...draft, tamilName: e.target.value })}
+                        placeholder="தமிழ் தொகுப்பு பெயர்"
+                      />
+                    </Field>
+                    <Field label="Tamil Package Description">
+                      <TextAreaInput
+                        rows={2}
+                        value={draft.tamilDescription || ""}
+                        onChange={(e) => setDraft({ ...draft, tamilDescription: e.target.value })}
+                        placeholder="தமிழ் தொகுப்பு விவரம்"
+                      />
+                    </Field>
+                  </div>
+                )}
+              </div>
 
               {/* Dynamic Features List */}
               <div className="space-y-2">

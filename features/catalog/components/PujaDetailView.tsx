@@ -7,9 +7,9 @@ import type { PujaContentDetails } from "@/lib/puja-content";
 import { trackViewContent } from "@/lib/meta-pixel";
 import { trackPujaView } from "@/lib/gtag";
 import PujaHero from "./PujaHero";
+import PujaPackages from "./PujaPackages";
 import PujaSignificance from "./PujaSignificance";
 import PujaVidhiAndSamagri from "./PujaVidhiAndSamagri";
-import PujaPackages from "./PujaPackages";
 import PujaBookingSteps from "./PujaBookingSteps";
 import PujaTempleCard from "./PujaTempleCard";
 import PujaFaqSection from "./PujaFaqSection";
@@ -56,14 +56,14 @@ export default function PujaDetailView({
         {/* 1. Hero Section: Breadcrumb, H1, Overview, Pricing, Quick CTAs */}
         <PujaHero pooja={pooja} content={content} temple={temple} />
 
-        {/* 2. Spiritual Significance & Divine Benefits */}
+        {/* 2. Multi-tier Packages & Transparent Pricing (Single Package Section) */}
+        <PujaPackages pooja={pooja} pujaTitle={pooja.title} />
+
+        {/* 3. Spiritual Significance & Divine Benefits */}
         <PujaSignificance content={content} pujaTitle={pooja.title} />
 
-        {/* 3. Step-by-Step Vidhi & Required Sacred Samagri */}
+        {/* 4. Step-by-Step Vidhi & Required Sacred Samagri */}
         <PujaVidhiAndSamagri content={content} pujaTitle={pooja.title} />
-
-        {/* 4. Multi-tier Packages & Transparent Pricing */}
-        <PujaPackages pooja={pooja} pujaTitle={pooja.title} />
 
         {/* 5. 4-Step Online Booking Roadmap */}
         <PujaBookingSteps />

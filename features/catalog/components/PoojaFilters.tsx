@@ -3,6 +3,102 @@
 import { useEffect, useMemo } from "react";
 import { Search, X, ArrowUpDown, RotateCcw, SlidersHorizontal, Sparkles, ChevronDown } from "lucide-react";
 import { trackSearch } from "@/lib/meta-pixel";
+import { useI18n } from "@/components/providers";
+
+const FILTER_LABELS = {
+  en: {
+    searchPlaceholder: "Search pujas by name, deity (Shiva, Ganesha...), dosha, benefit...",
+    showing: "Showing",
+    of: "of",
+    ceremonies: "ceremonies",
+    reset: "Reset",
+    allPujas: "All Pujas",
+    templePuja: "Temple Puja",
+    homePuja: "Home Puja",
+    allCategories: "All Categories",
+    allDeities: "All Deities",
+    sortUpcoming: "Upcoming Dates (Today First)",
+    sortPriceAsc: "Price: Low to High",
+    sortPriceDesc: "Price: High to Low",
+    sortNameAsc: "Name: A to Z",
+    active: "Active:",
+    keyword: "Keyword:",
+    type: "Type:",
+    temple: "Temple",
+    home: "Home",
+    sorted: "Sorted:",
+    clearAll: "Clear all",
+  },
+  hi: {
+    searchPlaceholder: "नाम, देवता (शिव, गणेश...), दोष या लाभ से पूजा खोजें...",
+    showing: "दिखा रहे हैं",
+    of: "में से",
+    ceremonies: "पूजाएँ",
+    reset: "रीसेट",
+    allPujas: "सभी पूजाएँ",
+    templePuja: "मंदिर पूजा",
+    homePuja: "गृह पूजा",
+    allCategories: "सभी श्रेणियाँ",
+    allDeities: "सभी देवी-देवता",
+    sortUpcoming: "आगामी तिथियाँ (पहले आज)",
+    sortPriceAsc: "दक्षिणा: कम से अधिक",
+    sortPriceDesc: "दक्षिणा: अधिक से कम",
+    sortNameAsc: "नाम: A से Z",
+    active: "सक्रिय:",
+    keyword: "खोज:",
+    type: "प्रकार:",
+    temple: "मंदिर",
+    home: "गृह",
+    sorted: "क्रम:",
+    clearAll: "सभी हटाएँ",
+  },
+  te: {
+    searchPlaceholder: "పేరు, దేవుడు (శివ, గణేశ...), దోషం ద్వారా పూజలను వెతకండి...",
+    showing: "చూపుతున్నవి",
+    of: "/",
+    ceremonies: "పూజలు",
+    reset: "రీసెట్",
+    allPujas: "అన్ని పూజలు",
+    templePuja: "ఆలయ పూజ",
+    homePuja: "గృహ పూజ",
+    allCategories: "అన్ని వర్గాలు",
+    allDeities: "అన్ని దేవతలు",
+    sortUpcoming: "రాబోయే తేదీలు",
+    sortPriceAsc: "ధర: తక్కువ నుండి ఎక్కువ",
+    sortPriceDesc: "ధర: ఎక్కువ నుండి తక్కువ",
+    sortNameAsc: "పేరు: A నుండి Z",
+    active: "చురుకు:",
+    keyword: "శోధన:",
+    type: "రకం:",
+    temple: "ఆలయం",
+    home: "గృహం",
+    sorted: "క్రమం:",
+    clearAll: "అన్నీ తీసివేయి",
+  },
+  ta: {
+    searchPlaceholder: "பெயர், தெய்வம் (சிவன், விநாயகர்...), தோஷம் மூலம் பூஜைகளைத் தேடுங்கள்...",
+    showing: "காண்பிப்பது",
+    of: "/",
+    ceremonies: "பூஜைகள்",
+    reset: "மீட்டமை",
+    allPujas: "அனைத்து பூஜைகள்",
+    templePuja: "கோயில் பூஜை",
+    homePuja: "இல்ல பூஜை",
+    allCategories: "அனைத்து வகைகள்",
+    allDeities: "அனைத்து தெய்வங்கள்",
+    sortUpcoming: "வரவிருக்கும் தேதிகள்",
+    sortPriceAsc: "தட்சிணை: குறைவிலிருந்து அதிகம்",
+    sortPriceDesc: "தட்சிணை: அதிகத்திலிருந்து குறைவு",
+    sortNameAsc: "பெயர்: A முதல் Z",
+    active: "செயலில்:",
+    keyword: "தேடல்:",
+    type: "வகை:",
+    temple: "கோயில்",
+    home: "இல்லம்",
+    sorted: "வரிசை:",
+    clearAll: "அனைத்தும் நீக்கு",
+  },
+} as const;
 
 export interface CategoryItem {
   name: string;
@@ -86,6 +182,8 @@ export default function PoojaFilters({
   filteredCount,
   onResetFilters,
 }: PoojaFiltersProps) {
+  const { locale } = useI18n();
+  const labels = FILTER_LABELS[locale] || FILTER_LABELS.en;
   // Normalize categories to object format
   const normalizedCategories = useMemo<CategoryItem[]>(() => {
     return categories.map((c) => (typeof c === "string" ? { name: c } : c));
@@ -133,7 +231,7 @@ export default function PoojaFilters({
               type="text"
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search pujas by name, deity (Shiva, Ganesha...), dosha, benefit..."
+              placeholder={labels.searchPlaceholder}
               className="w-full rounded-2xl border border-saffron-200 bg-cream/30 pl-10 pr-9 py-2.5 text-xs text-ink placeholder:text-ink-soft/60 shadow-xs focus:border-saffron-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-saffron-200 transition-all"
             />
             {search && (
@@ -150,17 +248,17 @@ export default function PoojaFilters({
 
           <div className="flex items-center justify-between sm:justify-end gap-3 text-xs font-semibold text-ink-soft shrink-0">
             <span>
-              Showing <strong className="text-saffron-800 font-bold">{filteredCount}</strong> of {totalCount} ceremonies
+              {labels.showing} <strong className="text-saffron-800 font-bold">{filteredCount}</strong> {labels.of} {totalCount} {labels.ceremonies}
             </span>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={handleReset}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 hover:bg-red-100 transition-all"
-                title="Reset all filters"
+                title={labels.reset}
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset
+                {labels.reset}
               </button>
             )}
           </div>
@@ -180,7 +278,7 @@ export default function PoojaFilters({
                     : "text-ink-soft hover:text-ink"
                 }`}
               >
-                <span>All Pujas</span>
+                <span>{labels.allPujas}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   selectedType === "all" ? "bg-saffron-100 text-saffron-800" : "bg-saffron-100/50 text-ink-soft"
                 }`}>
@@ -196,7 +294,7 @@ export default function PoojaFilters({
                     : "text-ink-soft hover:text-ink"
                 }`}
               >
-                <span>🛕 Temple Puja</span>
+                <span>🛕 {labels.templePuja}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   selectedType === "temple" ? "bg-white/25 text-white" : "bg-saffron-100 text-saffron-800"
                 }`}>
@@ -212,7 +310,7 @@ export default function PoojaFilters({
                     : "text-ink-soft hover:text-ink"
                 }`}
               >
-                <span>🏡 Home Puja</span>
+                <span>🏡 {labels.homePuja}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                   selectedType === "home" ? "bg-white/25 text-white" : "bg-blue-100 text-blue-800"
                 }`}>
@@ -233,7 +331,7 @@ export default function PoojaFilters({
                   : "border-saffron-200 bg-white text-ink hover:border-saffron-400"
               }`}
             >
-              <option value="all">📁 All Categories ({totalCount})</option>
+              <option value="all">📁 {labels.allCategories} ({totalCount})</option>
               {normalizedCategories.map((cat) => (
                 <option key={cat.name} value={cat.name}>
                   {getCategoryEmoji(cat.name)} {cat.name} {typeof cat.count === "number" ? `(${cat.count})` : ""}
@@ -255,7 +353,7 @@ export default function PoojaFilters({
                     : "border-saffron-200 bg-white text-ink hover:border-saffron-400"
                 }`}
               >
-                <option value="all">🔱 All Deities</option>
+                <option value="all">🔱 {labels.allDeities}</option>
                 {deities.map((d) => (
                   <option key={d.name} value={d.name}>
                     {getDeityEmoji(d.name)} {d.name} {typeof d.count === "number" ? `(${d.count})` : ""}
@@ -274,10 +372,10 @@ export default function PoojaFilters({
                 onChange={(e) => onSortChange(e.target.value)}
                 className="appearance-none rounded-2xl border border-saffron-200 bg-white px-3.5 py-2 pr-8 text-xs font-bold text-ink transition-all shadow-2xs cursor-pointer hover:border-saffron-400 focus:outline-none focus:ring-2 focus:ring-saffron-200"
               >
-                <option value="recommended">📅 Upcoming Dates (Today First)</option>
-                <option value="price-asc">💰 Price: Low to High</option>
-                <option value="price-desc">💎 Price: High to Low</option>
-                <option value="name-asc">🔤 Name: A to Z</option>
+                <option value="recommended">📅 {labels.sortUpcoming}</option>
+                <option value="price-asc">💰 {labels.sortPriceAsc}</option>
+                <option value="price-desc">💎 {labels.sortPriceDesc}</option>
+                <option value="name-asc">🔤 {labels.sortNameAsc}</option>
               </select>
               <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-saffron-600" />
             </div>
@@ -288,12 +386,12 @@ export default function PoojaFilters({
         {hasActiveFilters && (
           <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-saffron-100/80 text-xs">
             <span className="text-[11px] font-bold text-ink-soft uppercase tracking-wider mr-1">
-              Active:
+              {labels.active}
             </span>
 
             {search && (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-100 px-2.5 py-1 text-xs font-semibold text-saffron-900">
-                <span>Keyword: &ldquo;{search}&rdquo;</span>
+                <span>{labels.keyword} &ldquo;{search}&rdquo;</span>
                 <button
                   type="button"
                   onClick={() => onSearchChange("")}
@@ -307,7 +405,7 @@ export default function PoojaFilters({
 
             {selectedType !== "all" && onTypeChange && (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-saffron-100 px-2.5 py-1 text-xs font-semibold text-saffron-900">
-                <span>Type: {selectedType === "temple" ? "🛕 Temple" : "🏠 Home"}</span>
+                <span>{labels.type} {selectedType === "temple" ? `🛕 ${labels.temple}` : `🏠 ${labels.home}`}</span>
                 <button
                   type="button"
                   onClick={() => onTypeChange("all")}
@@ -350,12 +448,12 @@ export default function PoojaFilters({
             {sortBy !== "recommended" && onSortChange && (
               <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">
                 <span>
-                  Sorted:{" "}
+                  {labels.sorted}{" "}
                   {sortBy === "price-asc"
-                    ? "Price Low→High"
+                    ? labels.sortPriceAsc
                     : sortBy === "price-desc"
-                    ? "Price High→Low"
-                    : "Name A→Z"}
+                    ? labels.sortPriceDesc
+                    : labels.sortNameAsc}
                 </span>
                 <button
                   type="button"
@@ -373,7 +471,7 @@ export default function PoojaFilters({
               onClick={handleReset}
               className="text-[11px] font-bold text-red-600 hover:text-red-800 hover:underline ml-1"
             >
-              Clear all
+              {labels.clearAll}
             </button>
           </div>
         )}

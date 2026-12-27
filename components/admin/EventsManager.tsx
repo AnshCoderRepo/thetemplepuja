@@ -106,12 +106,12 @@ const emptyFestivalDraft: FestivalDraft = {
   hindiCtaText: "त्योहार पूजा बुक करें",
   teluguCtaText: "పండుగ పూజ బుక్ చేయండి",
   tamilCtaText: "திருவிழா பூஜை பதிவு செய்க",
-  ctaLink: "#poojas",
+  ctaLink: "/puja",
   secondaryCtaText: "Explore All Pujas",
   hindiSecondaryCtaText: "सभी पूजाएं देखें",
   teluguSecondaryCtaText: "అన్ని పూజలు చూడండి",
   tamilSecondaryCtaText: "அனைத்து பூஜைகளையும் காண்க",
-  secondaryCtaLink: "#poojas",
+  secondaryCtaLink: "/puja",
   priority: "1",
   active: true,
 };
@@ -253,12 +253,12 @@ export default function EventsManager({
     hindiCtaText: festivalDraft.hindiCtaText.trim() || undefined,
     teluguCtaText: festivalDraft.teluguCtaText.trim() || undefined,
     tamilCtaText: festivalDraft.tamilCtaText.trim() || undefined,
-    ctaLink: festivalDraft.ctaLink.trim() || "#poojas",
+    ctaLink: festivalDraft.ctaLink.trim() || "/puja",
     secondaryCtaText: festivalDraft.secondaryCtaText.trim() || "Explore All Pujas",
     hindiSecondaryCtaText: festivalDraft.hindiSecondaryCtaText.trim() || undefined,
     teluguSecondaryCtaText: festivalDraft.teluguSecondaryCtaText.trim() || undefined,
     tamilSecondaryCtaText: festivalDraft.tamilSecondaryCtaText.trim() || undefined,
-    secondaryCtaLink: festivalDraft.secondaryCtaLink.trim() || "#poojas",
+    secondaryCtaLink: festivalDraft.secondaryCtaLink.trim() || "/puja",
     priority: festivalDraft.priority.trim() ? Number(festivalDraft.priority.trim()) : 1,
     active: festivalDraft.active,
   });
@@ -336,7 +336,7 @@ export default function EventsManager({
     const spec = toFestivalSpec();
     const next = editingFestival
       ? festivals.map((f) => (f.id === editingFestival ? spec : f))
-      : [...festivals, spec];
+      : [spec, ...festivals];
 
     const res = await saveCatalogSection("festivals", next, token);
     if (!res.ok) {
@@ -460,7 +460,7 @@ export default function EventsManager({
     const spec = toEventSpec();
     const next = editingEvent
       ? events.map((e) => (e.slug === editingEvent ? spec : e))
-      : [...events, spec];
+      : [spec, ...events];
     const res = await saveCatalogSection("events", next, token);
     if (!res.ok) {
       if (res.status === 401) {
@@ -779,7 +779,7 @@ export default function EventsManager({
                   />
                 </Field>
 
-                <Field label="Primary CTA Destination (e.g. /book/durga-saptashati-path or #poojas)">
+                <Field label="Primary CTA Destination (e.g. /book/durga-saptashati-path or /puja)">
                   <TextInput
                     value={festivalDraft.ctaLink}
                     onChange={(e) => {
@@ -1225,12 +1225,12 @@ export default function EventsManager({
                             hindiCtaText: fest.hindiCtaText || "",
                             teluguCtaText: fest.teluguCtaText || "",
                             tamilCtaText: fest.tamilCtaText || "",
-                            ctaLink: fest.ctaLink || "#poojas",
+                            ctaLink: fest.ctaLink || "/puja",
                             secondaryCtaText: fest.secondaryCtaText || "Explore All Pujas",
                             hindiSecondaryCtaText: fest.hindiSecondaryCtaText || "",
                             teluguSecondaryCtaText: fest.teluguSecondaryCtaText || "",
                             tamilSecondaryCtaText: fest.tamilSecondaryCtaText || "",
-                            secondaryCtaLink: fest.secondaryCtaLink || "#poojas",
+                            secondaryCtaLink: fest.secondaryCtaLink || "/puja",
                             priority: String(fest.priority ?? 1),
                             active: fest.active !== false,
                           });

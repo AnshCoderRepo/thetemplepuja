@@ -200,7 +200,7 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
 
         <h3
           title={poojaTitle}
-          className="mt-1 font-display text-xl font-bold leading-snug text-maroon-900 line-clamp-2 break-words sm:text-[1.35rem]"
+          className="mt-1 font-display text-lg font-bold leading-snug text-maroon-900 line-clamp-2 break-words sm:text-[1.35rem]"
         >
           {poojaTitle}
         </h3>
@@ -257,7 +257,7 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
               handleNavigateToPooja();
             }}
             aria-label={`${ctaLabel}: ${poojaTitle}`}
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-all duration-200 hover:from-saffron-600 hover:to-saffron-700 hover:shadow-md hover:shadow-saffron-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-saffron-500 to-saffron-600 px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold text-white whitespace-nowrap shadow-sm transition-all duration-200 hover:from-saffron-600 hover:to-saffron-700 hover:shadow-md hover:shadow-saffron-500/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-saffron-400 focus-visible:ring-offset-2"
           >
             <span>{ctaLabel}</span>
             <span aria-hidden="true">→</span>

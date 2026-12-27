@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { BookPageHeader } from "@/components/layout";
 import { JsonLd } from "@/components/common";
-import { FeaturedDemoBanner, PoojaCatalog } from "@/features/catalog";
-import { activePoojas, poojas } from "@/lib/data";
+import { PoojaCatalog } from "@/features/catalog";
+import { activePoojas } from "@/lib/data";
+import { getResolvedCatalog } from "@/lib/server-store";
 import { itemListLd, breadcrumbListLd, SITE_URL } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Book Pooja Online | templepujasewa",
@@ -22,7 +25,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default function BookPage() {
+export default async function BookPage() {
+  const catalog = await getResolvedCatalog();
   const breadcrumbs = [
     { name: "Home", url: "/" },
     { name: "Book Puja Online", url: "/book" },
@@ -30,10 +34,9 @@ export default function BookPage() {
 
   return (
     <>
-      <JsonLd data={[breadcrumbListLd(breadcrumbs), itemListLd(activePoojas(poojas))]} />
+      <JsonLd data={[breadcrumbListLd(breadcrumbs), itemListLd(activePoojas(catalog.poojas))]} />
       <BookPageHeader />
-      <section className="section-pad bg-cream">
-        <FeaturedDemoBanner />
+      <section className="section-pad bg-cream pb-24 md:pb-24">
         <PoojaCatalog />
       </section>
     </>

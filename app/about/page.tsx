@@ -142,7 +142,7 @@ export default function AboutPage() {
 
                 <div className="pt-2 flex flex-wrap items-center justify-center md:justify-start gap-3">
                   <Link
-                    href="/#poojas"
+                    href="/puja"
                     className="inline-flex items-center gap-2 rounded-2xl bg-saffron-600 hover:bg-saffron-700 text-white font-bold px-6 py-3 text-xs sm:text-sm shadow-soft transition-all hover:scale-[1.02] active:scale-[0.98]"
                   >
                     <span>Explore Sacred Pujas</span>
@@ -442,7 +442,7 @@ export default function AboutPage() {
 
               <div className="pt-6 border-t border-slate-100 mt-6">
                 <Link
-                  href="/#poojas"
+                  href="/puja"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold py-3 text-xs sm:text-sm transition-colors"
                 >
                   <span>Browse Temple Pujas</span>
@@ -489,7 +489,7 @@ export default function AboutPage() {
 
               <div className="pt-6 border-t border-slate-100 mt-6">
                 <Link
-                  href="/#poojas"
+                  href="/puja"
                   className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-orange-900 font-bold py-3 text-xs sm:text-sm transition-colors"
                 >
                   <span>Book Home Puja Pandit Ji</span>

@@ -399,3 +399,204 @@ export async function sendCeoMessageEmail(
 
   return { ok: true, provider: "dev-logger", to: recipient };
 }
+
+export interface WalletCreditEmailPayload {
+  name: string;
+  email?: string;
+  phone: string;
+  amount: number;
+  balanceAfter: number;
+  note?: string;
+}
+
+/**
+ * Sends a wallet credit notification email to the devotee if a valid email is
+ * present. Falls back safely to dev logger when SMTP/Resend are unconfigured.
+ */
+export async function sendWalletCreditEmail(
+  payload: WalletCreditEmailPayload
+): Promise<EmailSendResult | null> {
+  const to =
+    payload.email &&
+    !payload.email.startsWith("pw:") &&
+    /@/.test(payload.email) &&
+    !payload.email.endsWith("@templepujasewa.com")
+      ? payload.email.trim()
+      : "";
+  if (!to) return null;
+
+  const subject = `🪔 ₹${payload.amount.toLocaleString("en-IN")} added to your templepujasewa Wallet`;
+  const text = [
+    `Namaste ${payload.name},`,
+    "",
+    `₹${payload.amount.toLocaleString("en-IN")} has been added to your templepujasewa wallet balance.`,
+    `Updated Wallet Balance: ₹${payload.balanceAfter.toLocaleString("en-IN")}`,
+    payload.note ? `Note: ${payload.note}` : null,
+    "",
+    `Check your profile anytime: ${SITE_CONFIG.siteUrl}/profile`,
+    "— templepujasewa",
+  ]
+    .filter((l): l is string => Boolean(l))
+    .join("\n");
+
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const from = process.env.RESEND_FROM || "templepujasewa <onboarding@resend.dev>";
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, provider: "resend", to, messageId: data.id };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const port = Number(process.env.SMTP_PORT) || 587;
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port,
+        secure,
+        auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: 10000,
+      });
+      const info = await transporter.sendMail({
+        from: process.env.SMTP_FROM || `"templepujasewa" <${smtpUser}>`,
+        to,
+        subject,
+        text,
+      });
+      return { ok: true, provider: "smtp", to, messageId: info.messageId };
+    } catch {
+      // fall through
+    }
+  }
+
+  console.log(`[email] Wallet credit notice for ${payload.name} (${to}): +₹${payload.amount} -> ₹${payload.balanceAfter}`);
+  return { ok: true, provider: "dev-logger", to };
+}
+
+export interface BookingReceiptEmailPayload {
+  bookingId: string;
+  receiptNumber?: string;
+  poojaTitle: string;
+  name: string;
+  email?: string;
+  phone: string;
+  date: string;
+  time: string;
+  amount: number;
+  paymentMethod?: string;
+  upiTransactionId?: string;
+  receiptUrl: string;
+}
+
+/**
+ * Dispatches an official booking confirmation receipt email to the devotee when a
+ * valid email address is available. Falls back safely without blocking bookings.
+ */
+export async function sendBookingReceiptEmail(
+  payload: BookingReceiptEmailPayload
+): Promise<EmailSendResult | null> {
+  const to =
+    payload.email &&
+    !payload.email.startsWith("pw:") &&
+    /@/.test(payload.email) &&
+    !payload.email.endsWith("@templepujasewa.com")
+      ? payload.email.trim()
+      : "";
+  if (!to) return null;
+
+  const helplineContact =
+    SITE_CONFIG.contact.phoneDisplay || SITE_CONFIG.contact.phoneRaw
+      ? `Customer Care   : ${SITE_CONFIG.contact.phoneDisplay || `+91 ${SITE_CONFIG.contact.phoneRaw}`}`
+      : null;
+
+  const subject = `🪔 Official Booking Receipt ${payload.bookingId} — ${payload.poojaTitle} | templepujasewa`;
+  const text = [
+    `Namaste ${payload.name},`,
+    "",
+    `Your booking is CONFIRMED on templepujasewa!`,
+    "",
+    `Booking ID      : ${payload.bookingId}`,
+    payload.receiptNumber ? `Receipt No      : ${payload.receiptNumber}` : null,
+    payload.phone ? `Booking Number  : +91 ${payload.phone}` : null,
+    `Sacred Ceremony : ${payload.poojaTitle}`,
+    `Muhurat         : ${payload.date} · ${payload.time}`,
+    `Amount Paid     : ₹${payload.amount.toLocaleString("en-IN")}`,
+    payload.upiTransactionId ? `Payment Ref     : ${payload.upiTransactionId}` : null,
+    "",
+    `View & Download / Print your Official Receipt:`,
+    payload.receiptUrl,
+    "",
+    helplineContact,
+    SITE_CONFIG.contact.email ? `Support Email   : ${SITE_CONFIG.contact.email}` : null,
+    "",
+    "Om Shanti 🙏",
+    "— templepujasewa",
+  ]
+    .filter((l): l is string => Boolean(l))
+    .join("\n");
+
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const from = process.env.RESEND_FROM || "templepujasewa <onboarding@resend.dev>";
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, provider: "resend", to, messageId: data.id };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = process.env.SMTP_PASS;
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const port = Number(process.env.SMTP_PORT) || 587;
+      const secure = process.env.SMTP_SECURE === "true" || port === 465;
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port,
+        secure,
+        auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: 10000,
+      });
+      const info = await transporter.sendMail({
+        from: process.env.SMTP_FROM || `"templepujasewa" <${smtpUser}>`,
+        to,
+        subject,
+        text,
+      });
+      return { ok: true, provider: "smtp", to, messageId: info.messageId };
+    } catch {
+      // fall through
+    }
+  }
+
+  console.log(`[email] Official receipt notice for ${payload.name} (${to}): ${payload.bookingId} -> ${payload.receiptUrl}`);
+  return { ok: true, provider: "dev-logger", to };
+}

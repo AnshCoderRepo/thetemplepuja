@@ -15,6 +15,7 @@ export default function Testimonials() {
   const loadFeedback = useCallback(async () => {
     try {
       const res = await fetch("/api/feedback", {
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
       });
       if (res.ok) {
@@ -171,9 +172,11 @@ export default function Testimonials() {
                           <h4 className="font-display font-bold text-ink text-sm sm:text-base truncate group-hover:text-saffron-900 transition-colors">
                             {item.name}
                           </h4>
-                          {item.createdAt && (
-                            <p className="text-[11px] text-ink-soft/70">
-                              {formatDate(item.createdAt)}
+                          {(item.location || item.createdAt) && (
+                            <p className="text-[11px] text-ink-soft/70 truncate">
+                              {[item.location, item.createdAt ? formatDate(item.createdAt) : ""]
+                                .filter(Boolean)
+                                .join(" • ")}
                             </p>
                           )}
                         </div>

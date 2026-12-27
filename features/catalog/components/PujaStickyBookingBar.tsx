@@ -70,7 +70,7 @@ export default function PujaStickyBookingBar({
           <button
             type="button"
             onClick={handleBook}
-            className="btn-primary text-xs sm:text-sm font-bold py-2.5 px-5 shadow-sm"
+            className="btn-primary text-xs sm:text-sm font-bold !py-2.5 !px-3.5 sm:!px-6 whitespace-nowrap shadow-sm"
           >
             {pooja.ctaText || "Book Puja Now"}
           </button>

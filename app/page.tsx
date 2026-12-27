@@ -66,9 +66,9 @@ export default function Home() {
         <ContinueBookingSection limit={4} />
         
         {/* Sacred Poojas Catalog on Landing Page (Shows top 8 with View All link) */}
-        <section id="poojas" className="pt-12 pb-12 bg-cream">
+        <section id="poojas" className="scroll-mt-24 pt-12 pb-12 bg-cream">
           <HomeCatalogHeader />
-          <PoojaCatalog limit={8} showViewAll={true} viewAllHref="/book" />
+          <PoojaCatalog limit={8} showViewAll={true} viewAllHref="/puja" />
         </section>
 
         <HowOnlinePujaWorks />

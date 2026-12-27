@@ -20,6 +20,7 @@ export interface IncompleteBooking {
   packageTier: PackageTier;
   amount: number;
   discount?: number;
+  walletUsed?: number;
   couponCode?: string | null;
   date: string;
   time: string;

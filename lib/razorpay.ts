@@ -17,6 +17,7 @@
 import { createHmac } from "crypto";
 import { couponDiscount, couponProblem } from "./coupons";
 import type { Coupon, Pooja } from "./data";
+import { calculateWalletRedemption } from "./wallet";
 
 const RAZORPAY_API = "https://api.razorpay.com/v1";
 const CREATE_TIMEOUT_MS = 10_000;
@@ -91,6 +92,9 @@ export function computeOrderAmount(input: {
   phone?: string;
   confirmedCount?: number;
   availableAddons?: (Addon | ChadhavaOffering)[];
+  useWallet?: boolean;
+  walletBalance?: number;
+  requestedWalletAmount?: number;
 }): {
   amount: number;
   subtotal: number;
@@ -98,10 +102,12 @@ export function computeOrderAmount(input: {
   addons: ValidatedAddon[];
   validatedAddons: ValidatedAddon[];
   discount: number;
+  walletApplied: number;
   couponProblem: string | null;
 } {
-  let basePrice = input.pooja.price;
-  const poojaPackages = input.pooja.packages;
+  const isStandaloneChadhava = (input.pooja.slug || "").toLowerCase().trim() === "sradha-arpan";
+  let basePrice = isStandaloneChadhava ? 0 : input.pooja.price;
+  const poojaPackages = isStandaloneChadhava ? [] : input.pooja.packages;
   const hasCustomPackages = Array.isArray(poojaPackages) && poojaPackages.length > 0;
 
   if (hasCustomPackages) {
@@ -134,14 +140,19 @@ export function computeOrderAmount(input: {
         addons: [],
         validatedAddons: [],
         discount: 0,
+        walletApplied: 0,
         couponProblem: `Package tier "${input.packageTier}" is not available for this puja.`,
       };
     } else {
       basePrice = poojaPackages[0].price;
     }
-  } else {
+  } else if (!isStandaloneChadhava) {
     if (basePrice > 1) {
-      if (input.packageTier === "couple") {
+      if (input.packageTier === "family-havan-seva") {
+        basePrice = Math.round(basePrice * 1.8);
+      } else if (input.packageTier === "sampoorna-maha-seva") {
+        basePrice = Math.round(basePrice * 3.2);
+      } else if (input.packageTier === "couple") {
         const raw = Math.round(basePrice * 1.8);
         basePrice = Math.round(raw / 100) * 100 + 1;
       } else if (input.packageTier === "family") {
@@ -179,6 +190,7 @@ export function computeOrderAmount(input: {
           addons: [],
           validatedAddons: [],
           discount: 0,
+          walletApplied: 0,
           couponProblem: `Add-on with ID "${cleanId}" not found.`,
         };
       }
@@ -191,6 +203,7 @@ export function computeOrderAmount(input: {
           addons: [],
           validatedAddons: [],
           discount: 0,
+          walletApplied: 0,
           couponProblem: `Add-on "${found.name}" is currently inactive.`,
         };
       }
@@ -201,7 +214,7 @@ export function computeOrderAmount(input: {
         ? (found as Addon).assignedPoojaSlugs!.map((s) => s.toLowerCase().trim())
         : [];
 
-      if (hasExplicitAssignedList) {
+      if (!isStandaloneChadhava && hasExplicitAssignedList) {
         const isAssigned =
           assignedIdSet!.has(cleanId) ||
           (foundId && assignedIdSet!.has(foundId)) ||
@@ -216,10 +229,11 @@ export function computeOrderAmount(input: {
             addons: [],
             validatedAddons: [],
             discount: 0,
+            walletApplied: 0,
             couponProblem: `Add-on "${found.name}" is not assigned to this puja.`,
           };
         }
-      } else if (addonSlugs.length > 0 && pSlug && !addonSlugs.includes(pSlug)) {
+      } else if (!isStandaloneChadhava && addonSlugs.length > 0 && pSlug && !addonSlugs.includes(pSlug)) {
         return {
           amount: 0,
           subtotal: 0,
@@ -227,6 +241,7 @@ export function computeOrderAmount(input: {
           addons: [],
           validatedAddons: [],
           discount: 0,
+          walletApplied: 0,
           couponProblem: `Add-on "${found.name}" is not assigned to this puja.`,
         };
       }
@@ -253,7 +268,21 @@ export function computeOrderAmount(input: {
     }
   }
 
+  if (isStandaloneChadhava && validatedAddons.length === 0) {
+    return {
+      amount: 0,
+      subtotal: 0,
+      addonTotal: 0,
+      addons: [],
+      validatedAddons: [],
+      discount: 0,
+      walletApplied: 0,
+      couponProblem: "Please select at least one Sradha Arpan offering.",
+    };
+  }
+
   const subtotal = basePrice + addonTotal;
+  const couponBasisPrice = isStandaloneChadhava ? subtotal : basePrice;
   let discount = 0;
   let problem: string | null = null;
   if (input.couponCode && input.couponMap) {
@@ -261,18 +290,28 @@ export function computeOrderAmount(input: {
       input.couponCode,
       {
         phone: input.phone || "",
-        price: basePrice,
+        price: couponBasisPrice,
         poojaTitle: input.pooja.title,
       },
       input.couponMap,
       input.confirmedCount ?? 0
     );
     if (!problem) {
-      discount = couponDiscount(input.couponCode, basePrice, input.couponMap);
+      discount = couponDiscount(input.couponCode, couponBasisPrice, input.couponMap);
     }
   }
 
-  const amount = Math.max(subtotal - discount, 0);
+  const netAfterCoupon = Math.max(subtotal - discount, 0);
+  const walletApplied = calculateWalletRedemption(
+    netAfterCoupon,
+    input.walletBalance ?? 0,
+    Boolean(input.useWallet),
+    input.requestedWalletAmount
+  );
+  const amount = Math.max(
+    Math.round((netAfterCoupon - walletApplied) * 100) / 100,
+    0
+  );
   return {
     amount,
     subtotal,
@@ -280,6 +319,7 @@ export function computeOrderAmount(input: {
     addons: validatedAddons,
     validatedAddons,
     discount,
+    walletApplied,
     couponProblem: problem,
   };
 }

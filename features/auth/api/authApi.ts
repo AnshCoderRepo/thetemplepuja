@@ -35,6 +35,40 @@ export async function devoteeLogin(
   }
 }
 
+export async function devoteeGoogleAuth(input: {
+  firebaseIdToken: string;
+  phone?: string;
+  gotra?: string;
+  city?: string;
+  name?: string;
+}): Promise<DevoteeLoginResponse> {
+  try {
+    const res = await fetch("/api/users/google-auth", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    const body = (await res.json().catch(() => ({}))) as DevoteeLoginResponse;
+    if (!res.ok || !body.ok) {
+      return {
+        ok: false,
+        error: body.error ?? "Google authentication failed.",
+      };
+    }
+    if (body.token || body.user?.phone) {
+      setDevoteeSession(body.user?.phone || "", body.token);
+    }
+    return {
+      ok: true,
+      isNewUser: Boolean(body.isNewUser),
+      user: body.user,
+      token: body.token,
+    };
+  } catch {
+    return { ok: false, error: "Network error during Google sign-in." };
+  }
+}
+
 export async function requestActivationOtpRemote(phone: string): Promise<OtpChallengeResponse> {
   try {
     const res = await fetch("/api/users/activate/request-otp", {

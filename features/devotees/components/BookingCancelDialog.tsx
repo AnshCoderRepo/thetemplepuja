@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/components/providers";
+import { getProfileCopy } from "../i18n/profileCopy";
+
 interface BookingCancelDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
@@ -9,26 +12,28 @@ export default function BookingCancelDialog({
   onConfirm,
   onCancel,
 }: BookingCancelDialogProps) {
+  const { locale } = useI18n();
+  const copy = getProfileCopy(locale).bookings.cancelDialog;
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
-      <p className="text-xs font-semibold text-red-700">
-        Cancel this booking? Your seat will be released and a refund
-        initiated within 5–7 business days.
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/70 px-4 py-3">
+      <p className="text-xs font-medium text-red-800">
+        {copy.message}
       </p>
       <div className="flex gap-2">
         <button
           type="button"
           onClick={onConfirm}
-          className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-red-700 cursor-pointer"
         >
-          Yes, Cancel Booking
+          {copy.confirmBtn}
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-bold text-red-600 transition-colors hover:bg-red-100"
+          className="rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 cursor-pointer"
         >
-          Keep Booking
+          {copy.keepBtn}
         </button>
       </div>
     </div>

@@ -531,39 +531,6 @@ export function getPujaContent(
           },
         ];
 
-  const defaultReviews: DevoteeReview[] = [
-    {
-      id: "rev-1",
-      name: "Ramesh Sharma",
-      city: "Bengaluru, Karnataka",
-      rating: 5,
-      date: "October 2026",
-      packageType: "Family Havan Seva",
-      comment: `The live sankalp was so clear and emotional. The pandit ji pronounced our family gotra with such precision. Blessed prasad arrived in 3 days. Har Har Mahadev!`,
-      hindiComment: `पंडित जी ने हमारे गोत्र और नाम का बहुत शुद्ध उच्चारण किया। लाइव दर्शन का अनुभव अलौकिक था। प्रसाद समय पर मिला।`,
-    },
-    {
-      id: "rev-2",
-      name: "Pooja Kulkarni",
-      city: "Pune, Maharashtra",
-      rating: 5,
-      date: "September 2026",
-      packageType: "Individual Sankalp",
-      comment: `Extremely authentic and peaceful experience. We felt immense positive energy in our home after the puja. Thank you TemplePujaSewa team!`,
-      hindiComment: `बहुत ही प्रामाणिक और शांतिपूर्ण अनुभव। पूजा के बाद घर में अत्यंत सकारात्मक ऊर्जा महसूस हुई।`,
-    },
-    {
-      id: "rev-3",
-      name: "Amitabh Sen",
-      city: "Kolkata, West Bengal",
-      rating: 5,
-      date: "August 2026",
-      packageType: "Family Havan Seva",
-      comment: `Video quality was crystal clear HD and the packaging of the prasad was top notch. Highly recommended service for devotees living away from temples.`,
-      hindiComment: `वीडियो क्वालिटी बहुत साफ थी और प्रसाद की पैकिंग बहुत अच्छी थी। अत्यधिक अनुशंसित सेवा!`,
-    },
-  ];
-
   return {
     h1Title: custom.h1Title || defaultH1,
     seoTitle: defaultSeoTitle,
@@ -579,7 +546,7 @@ export function getPujaContent(
         ? pooja.hindiBenefits
         : pooja.benefits,
     faqs: defaultFaqs,
-    reviews: defaultReviews,
+    reviews: [],
   };
 }
 

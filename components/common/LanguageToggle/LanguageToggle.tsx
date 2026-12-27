@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Globe } from "lucide-react";
+import { Check, Globe } from "lucide-react";
 import { useI18n } from "@/components/providers";
 import { SUPPORTED_LANGUAGES, DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import { trackCustomEvent } from "@/lib/meta-pixel";
@@ -49,22 +49,17 @@ export default function LanguageToggle({
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={`Select language (Current: ${currentLang.nativeName})`}
-        className="flex items-center gap-1.5 rounded-full border border-saffron-200 bg-white/95 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-ink shadow-xs backdrop-blur-md transition-all hover:border-saffron-400 hover:bg-saffron-50 hover:shadow-soft focus:outline-none focus:ring-2 focus:ring-saffron-400/50"
+        title={`Language: ${currentLang.nativeName}`}
+        className="flex h-9 w-9 items-center justify-center rounded-full border border-saffron-200 bg-white/95 text-ink shadow-xs backdrop-blur-md transition-all hover:border-saffron-400 hover:bg-saffron-50 hover:shadow-soft focus:outline-none focus:ring-2 focus:ring-saffron-400/50"
       >
-        <Globe className="h-3.5 w-3.5 text-saffron-600 shrink-0" />
-        <span className="font-medium text-ink">{currentLang.nativeName}</span>
-        <ChevronDown
-          className={`h-3 w-3 text-ink-soft transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
-        />
+        <Globe className="h-4 w-4 text-saffron-600 shrink-0" />
       </button>
 
       {open && (
         <div
           role="menu"
           aria-orientation="vertical"
-          className="absolute right-0 z-[100] mt-2 w-48 origin-top-right rounded-2xl border border-saffron-200/90 bg-white p-1.5 shadow-2xl backdrop-blur-md animate-fadeIn"
+          className="absolute right-0 z-[100] mt-2 w-48 max-w-[calc(100vw-2rem)] origin-top-right rounded-2xl border border-saffron-200/90 bg-white p-1.5 shadow-2xl backdrop-blur-md animate-fadeIn"
         >
           <div className="px-2.5 py-1.5 border-b border-saffron-100 text-[10px] font-bold uppercase tracking-wider text-saffron-700">
             Language / भाषा

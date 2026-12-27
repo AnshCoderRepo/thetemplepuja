@@ -36,6 +36,8 @@ export function middleware(request: NextRequest) {
   // ── Security headers ────────────────────────────────────────────────
   // Prevent the page from being embedded in an iframe (clickjacking).
   response.headers.set("X-Frame-Options", "DENY");
+  // Allow Google OAuth / Firebase auth popups to communicate cleanly back to the app.
+  response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   // Prevent MIME-type sniffing.
   response.headers.set("X-Content-Type-Options", "nosniff");
   // Referrer policy — don't leak full URLs to third parties.
@@ -56,13 +58,13 @@ export function middleware(request: NextRequest) {
     "Content-Security-Policy",
     [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://connect.facebook.net",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com https://connect.facebook.net https://apis.google.com https://accounts.google.com https://www.gstatic.com https://www.google.com https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://images.unsplash.com https://*.razorpay.com https://www.facebook.com https://facebook.com https://connect.facebook.net https://img.youtube.com https://i.ytimg.com https://res.cloudinary.com https://images.pexels.com https://cdn.pixabay.com https://upload.wikimedia.org https://*.googleusercontent.com",
       "media-src 'self' https://videos.pexels.com blob: data:",
       "font-src 'self' data:",
-      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://connect.facebook.net https://www.facebook.com https://facebook.com",
-      "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com",
+      "connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://checkout.razorpay.com https://connect.facebook.net https://www.facebook.com https://facebook.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://accounts.google.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com https://*.firebaseapp.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com",
+      "frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://www.youtube.com https://www.youtube-nocookie.com https://*.firebaseapp.com https://accounts.google.com https://www.google.com",
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

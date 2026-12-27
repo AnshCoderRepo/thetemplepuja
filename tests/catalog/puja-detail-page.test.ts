@@ -117,7 +117,7 @@ describe("Puja Detail Page — Content Generation & Spiritual Data", () => {
     expect(content.vidhi.length).toBeGreaterThanOrEqual(4);
     expect(content.samagri.length).toBeGreaterThanOrEqual(4);
     expect(content.faqs.length).toBeGreaterThanOrEqual(3);
-    expect(content.reviews.length).toBeGreaterThanOrEqual(1);
+    expect(content.reviews).toEqual([]);
   });
 
   it("provides rich Rudrabhishek content with 11 holy dravyas and Yajurveda references", () => {

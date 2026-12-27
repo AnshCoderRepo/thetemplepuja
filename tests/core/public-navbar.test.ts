@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it } from "vitest";
 import { shouldRenderPublicHeader } from "@/lib/public-header";
 import { translations, SUPPORTED_LANGUAGES, type Locale } from "@/lib/i18n";
@@ -15,6 +17,24 @@ describe("Public Navbar & Route Scoping", () => {
       expect(dict["nav.contact"], `Missing nav.contact in ${loc}`).toBeTruthy();
       expect(dict["nav.login"], `Missing nav.login in ${loc}`).toBeTruthy();
     }
+  });
+
+  it("uses clean crawlable routes without #home or #poojas hash fragments in Navbar and Footer", () => {
+    const navbarSrc = fs.readFileSync(
+      path.join(process.cwd(), "components/layout/Navbar/Navbar.tsx"),
+      "utf8"
+    );
+    const footerSrc = fs.readFileSync(
+      path.join(process.cwd(), "components/layout/Footer/Footer.tsx"),
+      "utf8"
+    );
+
+    expect(navbarSrc).not.toContain("/#home");
+    expect(navbarSrc).not.toContain("#poojas");
+    expect(navbarSrc).toContain('href: "/"');
+    expect(navbarSrc).toContain('href: "/puja"');
+    expect(footerSrc).not.toContain("/#home");
+    expect(footerSrc).not.toContain("#poojas");
   });
 
   describe("shouldRenderPublicHeader Route Exclusion for Admin", () => {

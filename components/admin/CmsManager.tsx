@@ -889,7 +889,7 @@ export default function CmsManager({
                       hero: { ...content.hero, ctaLink: e.target.value },
                     })
                   }
-                  placeholder="e.g. /#poojas"
+                  placeholder="e.g. /puja"
                 />
               </Field>
             </div>

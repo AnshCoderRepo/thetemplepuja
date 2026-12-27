@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { translations, SUPPORTED_LANGUAGES, DEFAULT_LOCALE, type Locale, type TranslationKey } from "@/lib/i18n";
+import { PROFILE_COPY, getProfileCopy } from "@/features/devotees/i18n/profileCopy";
 import {
   getLocalizedTempleName,
   isPoojaLiveStreamAvailable,
@@ -172,5 +175,76 @@ describe("Global i18n & Translation System", () => {
     };
     expect(getLocalizedTempleName(templeWithoutHindi, "hi")).toBe("Generic Temple");
     expect(getLocalizedTempleName(null, "hi")).toBe("");
+  });
+
+  it("localizes the entire Profile section across en, hi, te, and ta and wires useI18n", () => {
+    const locales: Locale[] = ["en", "hi", "te", "ta"];
+    for (const loc of locales) {
+      const copy = getProfileCopy(loc);
+      expect(copy).toBe(PROFILE_COPY[loc]);
+      expect(copy.tabs.bookingsTitle.trim()).not.toBe("");
+      expect(copy.tabs.walletTitle.trim()).not.toBe("");
+      expect(copy.tabs.videosTitle.trim()).not.toBe("");
+      expect(copy.tabs.settingsTitle.trim()).not.toBe("");
+      expect(copy.gate.title.trim()).not.toBe("");
+      expect(copy.settings.uploadPhoto.trim()).not.toBe("");
+      expect(copy.bookings.receipt.trim()).not.toBe("");
+    }
+    expect(PROFILE_COPY.hi.tabs.bookingsTitle).not.toBe(PROFILE_COPY.en.tabs.bookingsTitle);
+
+    const root = path.resolve(__dirname, "../..");
+    const profileFiles = [
+      "features/devotees/components/DevoteeProfileView.tsx",
+      "features/devotees/components/DevoteeProfileCard.tsx",
+      "features/devotees/components/DevoteeLookupGate.tsx",
+      "features/devotees/components/DevoteeBookingsList.tsx",
+      "features/devotees/components/BookingCancelDialog.tsx",
+      "features/devotees/components/BookingRescheduleForm.tsx",
+      "components/common/ContinueBookingSection.tsx",
+    ];
+    for (const rel of profileFiles) {
+      const src = fs.readFileSync(path.join(root, rel), "utf-8");
+      expect(src, `${rel} must call useI18n()`).toContain("useI18n");
+    }
+  });
+
+  it("localizes Sradha Arpan across navigation, sticky footer, section hero, and filters", () => {
+    expect(translations.en["nav.sradhaArpan"]).toBe("Sradha Arpan");
+    expect(translations.hi["nav.sradhaArpan"]).toBe("श्रद्धा अर्पण");
+    expect(translations.te["nav.sradhaArpan"]).toBe("శ్రద్ధా అర్పణ");
+    expect(translations.ta["nav.sradhaArpan"]).toBe("ஸ்ரத்தா அர்ப்பண்");
+
+    const root = path.resolve(__dirname, "../..");
+    const navbar = fs.readFileSync(path.join(root, "components/layout/Navbar/Navbar.tsx"), "utf-8");
+    const stickyFooter = fs.readFileSync(
+      path.join(root, "components/layout/MobileStickyFooter/MobileStickyFooter.tsx"),
+      "utf-8"
+    );
+    const sradhaSection = fs.readFileSync(
+      path.join(root, "features/catalog/components/SradhaArpanSection.tsx"),
+      "utf-8"
+    );
+    const sradhaCard = fs.readFileSync(
+      path.join(root, "features/catalog/components/SradhaArpanCard.tsx"),
+      "utf-8"
+    );
+    const poojaFilters = fs.readFileSync(
+      path.join(root, "features/catalog/components/PoojaFilters.tsx"),
+      "utf-8"
+    );
+    const footer = fs.readFileSync(
+      path.join(root, "components/layout/Footer/Footer.tsx"),
+      "utf-8"
+    );
+
+    expect(navbar).toContain('t("nav.sradhaArpan")');
+    expect(footer).toContain('t("nav.sradhaArpan")');
+    expect(stickyFooter).toContain("श्रद्धा अर्पण");
+    expect(stickyFooter).toContain("శ్రద్ధా అర్పణ");
+    expect(stickyFooter).toContain("ஸ்ரத்தா அர்ப்பண்");
+    expect(sradhaSection).toContain("copy.titleHighlight");
+    expect(sradhaCard).toContain("copy.addLabel");
+    expect(sradhaCard).toContain("useI18n");
+    expect(poojaFilters).toContain("useI18n");
   });
 });

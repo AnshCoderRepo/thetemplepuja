@@ -30,7 +30,8 @@ export const translations = {
     "nav.faq": "FAQ",
     "nav.contact": "Contact",
     "nav.login": "Login",
-    "nav.bookPooja": "Book Pooja",
+    "nav.bookPooja": "Puja",
+    "nav.sradhaArpan": "Sradha Arpan",
 
     // ─── Hero ───
     "hero.badge": "विश्वास, पवित्रता और भक्ति का संगम",
@@ -346,7 +347,7 @@ export const translations = {
     "booking.confirm.shareWhatsApp": "Share Booking on WhatsApp",
     "booking.confirm.whatsappNotice": "Our Acharyas will perform your puja with authentic Vedic rituals. Video updates will be sent to WhatsApp.",
     "booking.confirm.accountCreated": "Devotee Portal Account Activated",
-    "booking.confirm.redirecting": "Redirecting to home page in {seconds} seconds...",
+    "booking.confirm.redirecting": "Opening your receipt in {seconds} seconds...",
     "booking.confirm.redirectPaused": "Auto-redirect paused",
     "booking.confirm.goToHomeNow": "Go to Home Now",
     "booking.confirm.stayOnPage": "Stay on Page",
@@ -451,7 +452,8 @@ export const translations = {
     "nav.faq": "सामान्य प्रश्न",
     "nav.contact": "संपर्क",
     "nav.login": "लॉगिन",
-    "nav.bookPooja": "पूजा बुक करें",
+    "nav.bookPooja": "पूजा",
+    "nav.sradhaArpan": "श्रद्धा अर्पण",
 
     // ─── Hero ───
     "hero.badge": "विश्वास, पवित्रता और भक्ति का संगम",
@@ -770,7 +772,7 @@ export const translations = {
     "booking.confirm.shareWhatsApp": "व्हाट्सऐप पर साझा करें",
     "booking.confirm.whatsappNotice": "आचार्य जी द्वारा वैदिक विधि से पूजा संपन्न होगी। वीडियो लिंक व्हाट्सऐप पर भेजा जाएगा।",
     "booking.confirm.accountCreated": "भक्त पोर्टल खाता सक्रिय हो गया है",
-    "booking.confirm.redirecting": "{seconds} सेकंड में होम पेज पर ले जाया जा रहा है...",
+    "booking.confirm.redirecting": "{seconds} सेकंड में आपकी रसीद खोली जा रही है...",
     "booking.confirm.redirectPaused": "स्वतः पुनर्निर्देशन रोक दिया गया है",
     "booking.confirm.goToHomeNow": "अभी होम पेज पर जाएँ",
     "booking.confirm.stayOnPage": "यहीं रहें",
@@ -875,7 +877,8 @@ export const translations = {
     "nav.faq": "ప్రశ్నోత్తరాలు",
     "nav.contact": "సంప్రదించండి",
     "nav.login": "లాగిన్",
-    "nav.bookPooja": "పూజ బుక్ చేయండి",
+    "nav.bookPooja": "పూజ",
+    "nav.sradhaArpan": "శ్రద్ధా అర్పణ",
 
     // ─── Hero ───
     "hero.badge": "విశ్వాసం, పవిత్రత మరియు భక్తి కలయిక",
@@ -1194,7 +1197,7 @@ export const translations = {
     "booking.confirm.shareWhatsApp": "వాట్సాప్‌లో షేర్ చేయండి",
     "booking.confirm.whatsappNotice": "వేద పండితులు వైదిక పద్ధతిలో పూజను నిర్వహిస్తారు. వీడియో లింక్ వాట్సాప్‌కు పంపబడుతుంది.",
     "booking.confirm.accountCreated": "భక్తుల పోర్టల్ ఖాతా సక్రియం చేయబడింది",
-    "booking.confirm.redirecting": "{seconds} సెకన్లలో హోమ్‌పేజీకి మళ్ళించబడుతోంది...",
+    "booking.confirm.redirecting": "{seconds} సెకన్లలో మీ రసీదు తెరవబడుతోంది...",
     "booking.confirm.redirectPaused": "స్వయంచాలక దారి మళ్లింపు తాత్కాలికంగా ఆపబడింది",
     "booking.confirm.goToHomeNow": "ఇప్పుడే హోమ్‌పేజీకి వెళ్లండి",
     "booking.confirm.stayOnPage": "ఇక్కడే ఉండండి",
@@ -1299,7 +1302,8 @@ export const translations = {
     "nav.faq": "கேள்வி பதில்",
     "nav.contact": "தொடர்பு கொள்ள",
     "nav.login": "உள்நுழைக",
-    "nav.bookPooja": "பூஜை முன்பதிவு",
+    "nav.bookPooja": "பூஜை",
+    "nav.sradhaArpan": "ஸ்ரத்தா அர்ப்பண்",
 
     // ─── Hero ───
     "hero.badge": "நம்பிக்கை, புனிதம் மற்றும் பக்தியின் சங்கமம்",
@@ -1618,7 +1622,7 @@ export const translations = {
     "booking.confirm.shareWhatsApp": "வாட்ஸ்அப்பில் பகிரவும்",
     "booking.confirm.whatsappNotice": "வேத பண்டிதர்கள் வேத முறைப்படி பூஜையைச் செய்வார்கள். வீடியோ இணைப்பு வாட்ஸ்அப்பில் அனுப்பப்படும்.",
     "booking.confirm.accountCreated": "பக்தர் கணக்கு செயல்படுத்தப்பட்டது",
-    "booking.confirm.redirecting": "{seconds} வினாடிகளில் முகப்புப் பக்கத்திற்குத் திருப்பிவிடப்படுகிறீர்கள்...",
+    "booking.confirm.redirecting": "{seconds} வினாடிகளில் உங்கள் ரசீது திறக்கப்படுகிறது...",
     "booking.confirm.redirectPaused": "தானியங்கி வழிமாற்று இடைநிறுத்தப்பட்டது",
     "booking.confirm.goToHomeNow": "இப்போதே முகப்புக்குச் செல்லவும்",
     "booking.confirm.stayOnPage": "இங்கேயே இருங்கள்",

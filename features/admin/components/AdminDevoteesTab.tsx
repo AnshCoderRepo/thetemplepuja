@@ -9,9 +9,11 @@ import {
   RefreshCw,
   Search,
   Users,
+  Wallet,
   X,
 } from "lucide-react";
 import type { UserProfile } from "@/lib/storage";
+import { formatINR } from "@/lib/format";
 import type { ProfileTab } from "@/components/admin/CustomerProfileModal";
 import { poojas as staticPoojas } from "@/lib/data";
 import { exportDevoteesExcelRemote } from "@/lib/api";
@@ -344,9 +346,15 @@ export default function AdminDevoteesTab({
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold text-saffron-800 border border-saffron-100">
-                  {devotee.bookings.length} Sevas
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold text-saffron-800 border border-saffron-100">
+                    {devotee.bookings.length} Sevas
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
+                    <Wallet className="h-3 w-3" />
+                    {formatINR(devotee.walletBalance ?? 0)}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-1.5 text-xs text-ink-soft border-t border-saffron-50 pt-2">
@@ -381,6 +389,14 @@ export default function AdminDevoteesTab({
                   >
                     <Users className="h-3.5 w-3.5" />
                     Profile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectDevotee(devotee, "wallet")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors cursor-pointer"
+                  >
+                    <Wallet className="h-3.5 w-3.5" />
+                    Wallet
                   </button>
                 </div>
 

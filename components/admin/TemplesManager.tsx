@@ -474,7 +474,7 @@ export default function TemplesManager({
     const temple = toTemple();
     const next = editing
       ? list.map((t) => (t.slug === editing ? temple : t))
-      : [...list, temple];
+      : [temple, ...list];
 
     const res = await saveCatalogSection("temples", next, token);
     setSaving(false);

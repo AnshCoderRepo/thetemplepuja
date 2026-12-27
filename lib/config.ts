@@ -91,6 +91,17 @@ export const SITE_CONFIG = {
     qrImageUrl: process.env.NEXT_PUBLIC_UPI_QR_IMAGE || "/payment-qr.jpg",
   },
 
+  // Public Feature Visibility Toggles
+  features: {
+    showSradhaArpan: false,
+  },
+
+  // Authentication UI Toggles
+  auth: {
+    // Keep mobile/OTP login hidden until an SMS OTP provider is active
+    enablePhoneOtpLogin: process.env.NEXT_PUBLIC_ENABLE_PHONE_OTP_LOGIN === "true",
+  },
+
   // Admin Portal Defaults
   admin: {
     defaultEmail: process.env.ADMIN_EMAIL || "infotemplepujasewa@gmail.com",

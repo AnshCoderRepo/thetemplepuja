@@ -8,7 +8,7 @@ import type {
   PujaSessionVideo,
   StandalonePackage,
 } from "./persistence";
-import { defaultAddons, type Addon, type Coupon, type FestivalEvent, type Pooja, type PoojaDate, type Temple, type UpcomingEventSpec } from "./data";
+import type { Addon, Coupon, FestivalEvent, Pooja, PoojaDate, Temple, UpcomingEventSpec } from "./data";
 import type { BlogPost } from "./blog-data";
 import type { BookingRecord, DevoteeEntitlement, UserProfile } from "./storage";
 import type { RefundRequest } from "./refund-types";
@@ -93,6 +93,7 @@ interface CatalogDoc extends Document {
   testimonials?: Testimonial[];
   faqs?: FaqItem[];
   siteContent?: SiteContent;
+  sradhaArpanCampaigns?: import("./data").SradhaArpanCampaign[];
 }
 
 interface AdminDoc extends Document {
@@ -118,6 +119,8 @@ interface UserDoc extends Document {
   createdAt: string;
   bookings: BookingRecord[];
   videos?: any[];
+  walletBalance?: number;
+  walletTransactions?: UserProfile["walletTransactions"];
   passwordHash?: string;
   generatedPassword?: string;
   isActivated?: boolean;
@@ -125,6 +128,9 @@ interface UserDoc extends Document {
   activatedAt?: string;
   role?: "devotee" | "admin";
   entitlements?: DevoteeEntitlement[];
+  googleUid?: string;
+  photoUrl?: string;
+  authProvider?: "phone" | "google";
 }
 
 /** The legacy layout (pre per-document migration): one doc holding the array. */
@@ -153,6 +159,8 @@ function toUser(doc: UserDoc): UserProfile {
     createdAt: doc.createdAt,
     bookings: doc.bookings ?? [],
     videos: doc.videos,
+    walletBalance: typeof doc.walletBalance === "number" ? doc.walletBalance : 0,
+    walletTransactions: doc.walletTransactions ?? [],
     passwordHash: doc.passwordHash,
     generatedPassword: doc.generatedPassword,
     isActivated: doc.isActivated ?? true,
@@ -160,7 +168,38 @@ function toUser(doc: UserDoc): UserProfile {
     activatedAt: doc.activatedAt,
     role: doc.role ?? "devotee",
     entitlements: doc.entitlements ?? [],
+    googleUid: doc.googleUid,
+    photoUrl: doc.photoUrl,
+    authProvider: doc.authProvider,
   };
+}
+
+let phoneIndexNormalized = false;
+
+async function ensurePhoneIndexSupportsGoogleUsers(col: Collection<any>): Promise<void> {
+  if (phoneIndexNormalized) return;
+  phoneIndexNormalized = true;
+  try {
+    const indexes = await col.indexes();
+    const phoneIdx = indexes.find(
+      (idx) => idx.key && Object.keys(idx.key).length === 1 && idx.key.phone === 1
+    );
+    // Legacy non-sparse unique phone index rejects >1 Google account without phone.
+    if (phoneIdx && phoneIdx.unique && !phoneIdx.partialFilterExpression && !phoneIdx.sparse && phoneIdx.name) {
+      await col.dropIndex(phoneIdx.name);
+      await col.createIndex(
+        { phone: 1 },
+        { unique: true, partialFilterExpression: { phone: { $type: "string", $gt: "" } } }
+      );
+    } else if (!phoneIdx) {
+      await col.createIndex(
+        { phone: 1 },
+        { unique: true, partialFilterExpression: { phone: { $type: "string", $gt: "" } } }
+      );
+    }
+  } catch {
+    // Best-effort index normalization — queries still work
+  }
 }
 
 /** Split the legacy single-document layout into per-devotee documents. Existing
@@ -188,9 +227,12 @@ async function migrateUsers(col: Collection<any>): Promise<void> {
     );
   }
   await col.deleteOne({ _id: "all" });
-  // Best-effort index — duplicate phones would break it, so never fail on it.
+  // Best-effort partial unique index so multiple Google users without phones never collide.
   try {
-    await col.createIndex({ phone: 1 }, { unique: true });
+    await col.createIndex(
+      { phone: 1 },
+      { unique: true, partialFilterExpression: { phone: { $type: "string", $gt: "" } } }
+    );
   } catch {
     // index exists or pre-existing duplicates — lookups still work
   }
@@ -216,6 +258,7 @@ export const mongoStore: PersistenceStore = {
     if (doc.testimonials) out.testimonials = doc.testimonials;
     if (doc.faqs) out.faqs = doc.faqs;
     if (doc.siteContent) out.siteContent = doc.siteContent;
+    if (doc.sradhaArpanCampaigns) out.sradhaArpanCampaigns = doc.sradhaArpanCampaigns;
     return out;
   },
 
@@ -295,9 +338,33 @@ export const mongoStore: PersistenceStore = {
     return doc ? toUser(doc as unknown as UserDoc) : undefined;
   },
 
+  async findUserByEmail(email): Promise<UserProfile | undefined> {
+    const target = email.trim();
+    if (!target) return undefined;
+    const col = await usersCol();
+    await migrateUsers(col);
+    const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const doc = await col.findOne({
+      _id: { $ne: "all" },
+      email: { $regex: `^${escaped}$`, $options: "i" },
+    });
+    return doc ? toUser(doc as unknown as UserDoc) : undefined;
+  },
+
+  async findUserByGoogleUid(uid): Promise<UserProfile | undefined> {
+    const target = uid.trim();
+    if (!target) return undefined;
+    const col = await usersCol();
+    await migrateUsers(col);
+    const doc = await col.findOne({ _id: { $ne: "all" }, googleUid: target });
+    return doc ? toUser(doc as unknown as UserDoc) : undefined;
+  },
+
   async saveUser(user): Promise<void> {
     const col = await usersCol();
     await migrateUsers(col);
+    await ensurePhoneIndexSupportsGoogleUsers(col);
+    const cleanPhone = user.phone.trim();
     const setFields: Record<string, any> = {
       name: user.name,
       gotra: user.gotra,
@@ -305,18 +372,36 @@ export const mongoStore: PersistenceStore = {
       email: user.email,
       updatedAt: new Date().toISOString(),
     };
+    if (cleanPhone) setFields.phone = cleanPhone;
     if (user.address) setFields.address = user.address;
     if (user.passwordHash) setFields.passwordHash = user.passwordHash;
     if (user.generatedPassword) setFields.generatedPassword = user.generatedPassword;
     if (user.videos) setFields.videos = user.videos;
+    if (typeof user.walletBalance === "number") setFields.walletBalance = user.walletBalance;
+    if (Array.isArray(user.walletTransactions)) setFields.walletTransactions = user.walletTransactions;
     if (typeof user.isActivated === "boolean") setFields.isActivated = user.isActivated;
     if (user.status) setFields.status = user.status;
     if (user.activatedAt) setFields.activatedAt = user.activatedAt;
     if (user.role) setFields.role = user.role;
     if (user.entitlements) setFields.entitlements = user.entitlements;
+    if (user.googleUid) setFields.googleUid = user.googleUid;
+    if ("photoUrl" in user) setFields.photoUrl = user.photoUrl ?? "";
+    if (user.authProvider) setFields.authProvider = user.authProvider;
 
+    const existingById = user.id ? await col.findOne({ _id: user.id }) : null;
+    const existingByPhone =
+      !existingById && cleanPhone
+        ? await col.findOne({ phone: { $in: getPhoneLookupVariants(cleanPhone) } })
+        : null;
+    const filter = existingById
+      ? { _id: user.id }
+      : existingByPhone
+      ? { _id: existingByPhone._id }
+      : cleanPhone
+      ? { phone: cleanPhone }
+      : { _id: user.id };
     await col.updateOne(
-      { phone: user.phone },
+      filter,
       {
         $set: setFields,
         $setOnInsert: {
@@ -332,20 +417,20 @@ export const mongoStore: PersistenceStore = {
     // persist MUTATIONS to existing bookings (cancel / reschedule / refund)
     // via the positional operator — a plain whole-array $set would clobber a
     // concurrent append.
-    const existing = await col.findOne({ phone: user.phone });
+    const existing = await col.findOne(filter);
     const existingBookings = (existing?.bookings ?? []) as BookingRecord[];
     for (const b of user.bookings) {
       const prev = existingBookings.find((x) => x.bookingId === b.bookingId);
       if (!prev) {
         await col.updateOne(
-          { phone: user.phone, "bookings.bookingId": { $ne: b.bookingId } },
+          { ...filter, "bookings.bookingId": { $ne: b.bookingId } },
           // The driver's PushOperator rejects even `any` here; the shape is
           // exactly `{ $push: { bookings: <BookingRecord> } }`.
           { $push: { bookings: b } } as any
         );
       } else if (JSON.stringify(prev) !== JSON.stringify(b)) {
         await col.updateOne(
-          { phone: user.phone, "bookings.bookingId": b.bookingId },
+          { ...filter, "bookings.bookingId": b.bookingId },
           { $set: { "bookings.$": b } }
         );
       }
@@ -395,13 +480,7 @@ export const mongoStore: PersistenceStore = {
 
   async getAddons(): Promise<Addon[]> {
     const col = await addonsCol();
-    const count = await col.countDocuments({});
-    if (count === 0) {
-      try {
-        await col.insertMany(defaultAddons.map((a) => ({ ...a })));
-      } catch {}
-    }
-    const docs = await col.find({}).toArray();
+    const docs = await col.find({}).sort({ createdAt: -1 }).toArray();
     return docs.map(toAddonDoc);
   },
 
@@ -414,13 +493,15 @@ export const mongoStore: PersistenceStore = {
   async saveAddon(addon: Addon): Promise<void> {
     const col = await addonsCol();
     const id = String(addon._id || addon.id);
+    const existing = await col.findOne({ $or: [{ _id: id }, { id }] });
+    const now = new Date().toISOString();
     const doc = {
       ...addon,
       _id: id,
       id: id,
-      updatedAt: new Date().toISOString(),
+      createdAt: addon.createdAt || (existing?.createdAt ? String(existing.createdAt) : now),
+      updatedAt: now,
     };
-    if (!doc.createdAt) doc.createdAt = new Date().toISOString();
     await col.updateOne({ $or: [{ _id: id }, { id }] }, { $set: doc }, { upsert: true });
   },
 
@@ -606,10 +687,14 @@ function toStandalonePackageDoc(doc: any): StandalonePackage {
     id: idStr,
     name: String(doc.name || ""),
     hindiName: doc.hindiName ? String(doc.hindiName) : undefined,
+    teluguName: doc.teluguName ? String(doc.teluguName) : undefined,
+    tamilName: doc.tamilName ? String(doc.tamilName) : undefined,
     price: typeof doc.price === "number" ? doc.price : Number(doc.price) || 0,
     originalPrice: doc.originalPrice ? Number(doc.originalPrice) : undefined,
     description: doc.description ? String(doc.description) : undefined,
     hindiDescription: doc.hindiDescription ? String(doc.hindiDescription) : undefined,
+    teluguDescription: doc.teluguDescription ? String(doc.teluguDescription) : undefined,
+    tamilDescription: doc.tamilDescription ? String(doc.tamilDescription) : undefined,
     features: Array.isArray(doc.features) ? doc.features.map(String) : [],
     devoteeLimit: typeof doc.devoteeLimit === "number" ? doc.devoteeLimit : undefined,
     badge: doc.badge ? String(doc.badge) : undefined,
@@ -688,7 +773,15 @@ function toAddonDoc(doc: any): Addon {
     hindiName: doc.hindiName,
     teluguName: doc.teluguName,
     tamilName: doc.tamilName,
+    details: doc.details,
+    hindiDetails: doc.hindiDetails,
+    teluguDetails: doc.teluguDetails,
+    tamilDetails: doc.tamilDetails,
     description: doc.description || "",
+    fullDescription: doc.fullDescription,
+    hindiFullDescription: doc.hindiFullDescription,
+    teluguFullDescription: doc.teluguFullDescription,
+    tamilFullDescription: doc.tamilFullDescription,
     hindiDescription: doc.hindiDescription,
     teluguDescription: doc.teluguDescription,
     tamilDescription: doc.tamilDescription,
@@ -701,9 +794,18 @@ function toAddonDoc(doc: any): Addon {
     teluguCategory: doc.teluguCategory,
     tamilCategory: doc.tamilCategory,
     image: doc.image,
+    images: Array.isArray(doc.images) ? doc.images.map(String).filter(Boolean) : undefined,
     type: doc.type || "chadhava",
     badge: doc.badge,
     hindiBadge: doc.hindiBadge,
+    teluguBadge: doc.teluguBadge,
+    tamilBadge: doc.tamilBadge,
+    assignedPoojaSlugs: Array.isArray(doc.assignedPoojaSlugs)
+      ? doc.assignedPoojaSlugs.map(String).filter(Boolean)
+      : undefined,
+    parentArpanSlugs: Array.isArray(doc.parentArpanSlugs)
+      ? doc.parentArpanSlugs.map(String).filter(Boolean)
+      : undefined,
     createdAt: doc.createdAt || new Date().toISOString(),
     updatedAt: doc.updatedAt || new Date().toISOString(),
   };

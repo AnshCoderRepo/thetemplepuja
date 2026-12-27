@@ -1,4 +1,4 @@
-import { defaultAddons, type Addon, type Coupon, type FestivalEvent, type Pooja, type PoojaDate, type Temple, type UpcomingEventSpec, type Testimonial, type FaqItem } from "./data";
+import { defaultAddons, type Addon, type Coupon, type FestivalEvent, type Pooja, type PoojaDate, type Temple, type UpcomingEventSpec, type Testimonial, type FaqItem, type SradhaArpanCampaign } from "./data";
 import type { BlogPost } from "./blog-data";
 import type { UserProfile } from "./storage";
 import type { RefundRequest } from "./refund-types";
@@ -24,6 +24,7 @@ export interface CatalogOverrides {
   testimonials?: Testimonial[];
   faqs?: FaqItem[];
   siteContent?: SiteContent;
+  sradhaArpanCampaigns?: SradhaArpanCampaign[];
 }
 
 export interface AdminCreds {
@@ -50,10 +51,14 @@ export interface StandalonePackage {
   id: string;
   name: string;
   hindiName?: string;
+  teluguName?: string;
+  tamilName?: string;
   price: number;
   originalPrice?: number;
   description?: string;
   hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
   features?: string[];
   devoteeLimit?: number;
   badge?: string;
@@ -81,6 +86,7 @@ export interface PersistenceStore {
       | "testimonials"
       | "faqs"
       | "siteContent"
+      | "sradhaArpanCampaigns"
     )[]
   ): Promise<void>;
   getAdminCreds(): Promise<AdminCreds>;
@@ -92,6 +98,8 @@ export interface PersistenceStore {
   getUsers(): Promise<UserProfile[]>;
   findUserByPhone(phone: string): Promise<UserProfile | undefined>;
   findUserById(id: string): Promise<UserProfile | undefined>;
+  findUserByEmail?(email: string): Promise<UserProfile | undefined>;
+  findUserByGoogleUid?(uid: string): Promise<UserProfile | undefined>;
   /** Create or fully replace one devotee's document. */
   saveUser(user: UserProfile): Promise<void>;
   /** Permanently remove one devotee. Returns true when a doc was removed. */
@@ -138,9 +146,17 @@ export function createMemoryStore(): PersistenceStore {
   // only bookings that aren't already on the devotee, so concurrent saves on
   // the same phone merge instead of duplicating the profile.
   const saveUser = (user: UserProfile): void => {
-    const byPhone = users.findIndex((u) => u.phone === user.phone);
+    const cleanPhone = user.phone.trim();
+    const byIdIdx = users.findIndex((u) => u.id === user.id);
+    const byPhone =
+      byIdIdx >= 0
+        ? byIdIdx
+        : cleanPhone
+        ? users.findIndex((u) => u.phone === cleanPhone)
+        : -1;
     if (byPhone >= 0) {
       const existing = users[byPhone];
+      if (cleanPhone) existing.phone = cleanPhone;
       const existingIds = new Set(existing.bookings.map((b) => b.bookingId));
       for (const b of user.bookings) {
         if (!existingIds.has(b.bookingId)) existing.bookings.push(b);
@@ -158,11 +174,16 @@ export function createMemoryStore(): PersistenceStore {
       if (user.passwordHash) existing.passwordHash = user.passwordHash;
       if (user.generatedPassword) existing.generatedPassword = user.generatedPassword;
       if (user.videos) existing.videos = user.videos;
+      if (typeof user.walletBalance === "number") existing.walletBalance = user.walletBalance;
+      if (Array.isArray(user.walletTransactions)) existing.walletTransactions = user.walletTransactions;
       if (typeof user.isActivated === "boolean") existing.isActivated = user.isActivated;
       if (user.status) existing.status = user.status;
       if (user.activatedAt) existing.activatedAt = user.activatedAt;
       if (user.role) existing.role = user.role;
       if (user.entitlements) existing.entitlements = user.entitlements;
+      if (user.googleUid) existing.googleUid = user.googleUid;
+      if ("photoUrl" in user) existing.photoUrl = user.photoUrl || undefined;
+      if (user.authProvider) existing.authProvider = user.authProvider;
       return;
     }
     const byId = users.findIndex((u) => u.id === user.id);
@@ -212,6 +233,16 @@ export function createMemoryStore(): PersistenceStore {
     },
     async findUserById(id) {
       return users.find((u) => u.id === id);
+    },
+    async findUserByEmail(email) {
+      const target = email.trim().toLowerCase();
+      if (!target) return undefined;
+      return users.find((u) => (u.email || "").trim().toLowerCase() === target);
+    },
+    async findUserByGoogleUid(uid) {
+      const target = uid.trim();
+      if (!target) return undefined;
+      return users.find((u) => u.googleUid === target);
     },
     async saveUser(user) {
       saveUser(user);

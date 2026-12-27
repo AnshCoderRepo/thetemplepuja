@@ -24,7 +24,7 @@ export default function ExperienceSection() {
             <Link href="/book" className="btn-primary">
               🪔 Book Your Pooja
             </Link>
-            <Link href="#poojas" className="btn-outline">
+            <Link href="/puja" className="btn-outline">
               Explore Poojas
             </Link>
           </div>

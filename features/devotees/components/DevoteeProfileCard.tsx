@@ -1,109 +1,186 @@
 "use client";
 
-import { BadgeCheck, MapPin, Phone, XCircle } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Camera,
+  ChevronRight,
+  Mail,
+  MapPin,
+  Pencil,
+  Phone,
+  Sparkles,
+  Wallet,
+} from "lucide-react";
 import type { UserProfile } from "@/lib/storage";
+import { formatINR } from "@/lib/format";
+import { useI18n } from "@/components/providers";
+import { getProfileCopy } from "../i18n/profileCopy";
 
 interface DevoteeProfileCardProps {
   profile: UserProfile;
+  onEditProfile?: () => void;
+  onOpenWallet?: () => void;
+  onSignOut?: () => void;
 }
 
 function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() ?? "")
+      .join("") || "D"
+  );
 }
 
-function formatDate(iso: string) {
-  try {
-    return new Date(iso).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
+export default function DevoteeProfileCard({
+  profile,
+  onEditProfile,
+  onOpenWallet,
+}: DevoteeProfileCardProps) {
+  const { locale } = useI18n();
+  const copy = getProfileCopy(locale);
+  const [imgError, setImgError] = useState(false);
+  const walletBalance = profile.walletBalance ?? 0;
 
-export default function DevoteeProfileCard({ profile }: DevoteeProfileCardProps) {
-  const activeCount = profile.bookings.filter((b) => b.status !== "cancelled").length;
-  const cancelledCount = profile.bookings.length - activeCount;
+  useEffect(() => {
+    setImgError(false);
+  }, [profile.photoUrl]);
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-saffron-100 bg-white shadow-card">
-      <div className="relative h-24 bg-gradient-to-r from-saffron-500 via-saffron-600 to-maroon-700">
-        <div className="absolute inset-0 opacity-15 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:16px_16px]" />
-      </div>
-      <div className="px-8 pb-8">
-        <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
-          <div className="flex items-end gap-4">
-            <span className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-white bg-gradient-to-br from-saffron-400 to-maroon-600 font-display text-2xl font-bold text-white shadow-card">
-              {initials(profile.name)}
+    <section
+      aria-label="Devotee Account Identity"
+      className="rounded-2xl border border-stone-200/90 bg-white p-4 sm:p-6 shadow-xs"
+    >
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Left: Avatar + Name + Contact & Sankalp Summary */}
+        <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+          <div className="relative shrink-0">
+            <span className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-full border border-stone-200 bg-saffron-600 text-lg font-bold text-white">
+              {profile.photoUrl && !imgError ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={profile.photoUrl}
+                  alt={profile.name}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgError(true)}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials(profile.name)
+              )}
             </span>
-            <div className="pb-1">
-              <h2 className="font-display text-2xl font-bold text-ink">
-                {profile.name}
-              </h2>
-              <p className="text-xs font-medium text-ink-soft">
-                Devotee since {formatDate(profile.createdAt)}
-              </p>
-            </div>
-          </div>
-          <div className="mb-1 flex flex-wrap items-center justify-end gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-4 py-1.5 text-xs font-bold text-emerald-700">
-              <BadgeCheck className="h-4 w-4" />
-              {activeCount} Active Booking{activeCount !== 1 ? "s" : ""}
-            </span>
-            {cancelledCount > 0 && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-4 py-1.5 text-xs font-bold text-red-600">
-                <XCircle className="h-4 w-4" />
-                {cancelledCount} Cancelled
-              </span>
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                title={copy.card.changePhotoLabel}
+                aria-label={copy.card.changePhotoLabel}
+                className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700 shadow-xs hover:bg-stone-50 hover:text-saffron-700 transition-colors cursor-pointer"
+              >
+                <Camera className="h-3.5 w-3.5" />
+              </button>
             )}
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-stone-900 truncate">
+                {profile.name}
+              </h1>
+              {onEditProfile && (
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  aria-label={copy.card.editProfile}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-saffron-700 hover:text-saffron-800 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Pencil className="h-3 w-3 shrink-0" />
+                  <span>{copy.card.editProfile}</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-stone-600">
+              {profile.phone ? (
+                <span className="inline-flex items-center gap-1 font-medium text-stone-800 whitespace-nowrap">
+                  <Phone className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                  +91 {profile.phone}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  className="inline-flex items-center gap-1 font-semibold text-saffron-700 hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0" />
+                  {copy.card.addWhatsApp}
+                </button>
+              )}
+
+              {profile.email && (
+                <span className="inline-flex items-center gap-1 max-w-[220px] sm:max-w-xs text-stone-500 min-w-0">
+                  <Mail className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                  <span className="truncate">{profile.email}</span>
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs text-stone-500">
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="inline-flex items-center gap-1 hover:text-stone-800 whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-saffron-600 shrink-0" />
+                <span>
+                  {copy.card.gotraLabel}{" "}
+                  <strong className="font-medium text-stone-700">
+                    {profile.gotra || copy.card.notSet}
+                  </strong>
+                </span>
+              </button>
+              <span className="text-stone-300" aria-hidden="true">
+                ·
+              </span>
+              <button
+                type="button"
+                onClick={onEditProfile}
+                className="inline-flex items-center gap-1 hover:text-stone-800 whitespace-nowrap transition-colors cursor-pointer"
+              >
+                <MapPin className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                <span>{profile.city || copy.card.addCity}</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-          {[
-            { icon: "🧬", label: "Gotra", value: profile.gotra || "—" },
-            {
-              icon: <MapPin className="h-4 w-4 text-saffron-600" />,
-              label: "City",
-              value: profile.city || "—",
-            },
-            {
-              icon: <Phone className="h-4 w-4 text-saffron-600" />,
-              label: "Mobile",
-              value: (
-                <a
-                  href={`tel:+91${profile.phone}`}
-                  className="font-semibold text-ink transition-colors hover:text-saffron-600"
-                >
-                  +91 {profile.phone}
-                </a>
-              ),
-            },
-          ].map((row) => (
-            <div
-              key={row.label}
-              className="flex items-center gap-3 rounded-2xl border border-saffron-100 bg-cream/60 px-4 py-3.5"
-            >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-base shadow-soft">
-                {row.icon}
+        {/* Right: Clean Sacred Wallet Summary Block */}
+        <button
+          type="button"
+          onClick={onOpenWallet}
+          className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 bg-stone-50/80 px-4 py-3 text-left transition-colors hover:border-saffron-300 hover:bg-amber-50/40 shrink-0 cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-stone-200 bg-white text-saffron-700 shrink-0">
+              <Wallet className="h-4 w-4" />
+            </span>
+            <div>
+              <span className="block text-[11px] font-medium text-stone-500 whitespace-nowrap">
+                {copy.card.walletLabel}
               </span>
-              <div className="min-w-0">
-                <dt className="text-[10px] font-bold uppercase tracking-wider text-ink-soft">
-                  {row.label}
-                </dt>
-                <dd className="truncate text-sm text-ink">{row.value}</dd>
-              </div>
+              <span className="block text-base sm:text-lg font-bold tabular-nums text-stone-900 leading-tight whitespace-nowrap">
+                {formatINR(walletBalance)}
+              </span>
             </div>
-          ))}
-        </dl>
+          </div>
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+            <span>{copy.card.cashbackBadge}</span>
+            <ChevronRight className="h-3.5 w-3.5 text-stone-400" />
+          </div>
+        </button>
       </div>
-    </div>
+    </section>
   );
 }

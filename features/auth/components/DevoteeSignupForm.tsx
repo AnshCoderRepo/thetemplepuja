@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, UserRound } from "lucide-react";
 import { isValidIndianPhone } from "@/lib/validation";
+import { SITE_CONFIG } from "@/lib/config";
+import GoogleAuthButton from "./GoogleAuthButton";
 
 const inputCls =
   "w-full rounded-xl border border-saffron-100 bg-cream px-4 py-3 text-sm text-ink outline-none transition-all placeholder:text-ink-soft/40 focus:border-saffron-400 focus:bg-white focus:ring-2 focus:ring-saffron-200";
@@ -55,94 +58,116 @@ export default function DevoteeSignupForm() {
       </div>
 
       <form onSubmit={submit} className="space-y-5 px-6 py-7">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="su-name"
-              className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
-            >
-              Full Name *
-            </label>
-            <input
-              id="su-name"
-              value={form.name}
-              onChange={set("name")}
-              placeholder="e.g. Aarav Sharma"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="su-gotra"
-              className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
-            >
-              Gotra *
-            </label>
-            <input
-              id="su-gotra"
-              value={form.gotra}
-              onChange={set("gotra")}
-              placeholder="e.g. Kashyap"
-              className={inputCls}
-            />
-          </div>
-        </div>
+        <GoogleAuthButton
+          mode="signup"
+          extraProfile={{
+            name: form.name,
+            gotra: form.gotra,
+            city: form.city,
+            phone: form.phone,
+          }}
+        />
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="su-city"
-              className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
-            >
-              City *
-            </label>
-            <input
-              id="su-city"
-              value={form.city}
-              onChange={set("city")}
-              placeholder="e.g. New Delhi"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="su-phone"
-              className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
-            >
-              Mobile Number *
-            </label>
-            <input
-              id="su-phone"
-              value={form.phone}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  phone: e.target.value.replace(/\D/g, "").slice(0, 10),
-                }))
-              }
-              inputMode="numeric"
-              placeholder="10-digit mobile"
-              className={inputCls}
-            />
-          </div>
-        </div>
+        {SITE_CONFIG.auth.enablePhoneOtpLogin && (
+          <>
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-saffron-100" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                or continue with details
+              </span>
+              <div className="h-px flex-1 bg-saffron-100" />
+            </div>
 
-        {error && (
-          <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
-            {error}
-          </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="su-name"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
+                >
+                  Full Name *
+                </label>
+                <input
+                  id="su-name"
+                  value={form.name}
+                  onChange={set("name")}
+                  placeholder="e.g. Aarav Sharma"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="su-gotra"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
+                >
+                  Gotra *
+                </label>
+                <input
+                  id="su-gotra"
+                  value={form.gotra}
+                  onChange={set("gotra")}
+                  placeholder="e.g. Kashyap"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="su-city"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
+                >
+                  City *
+                </label>
+                <input
+                  id="su-city"
+                  value={form.city}
+                  onChange={set("city")}
+                  placeholder="e.g. New Delhi"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="su-phone"
+                  className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-ink-soft"
+                >
+                  Mobile Number *
+                </label>
+                <input
+                  id="su-phone"
+                  value={form.phone}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                    }))
+                  }
+                  inputMode="numeric"
+                  placeholder="10-digit mobile"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            {error && (
+              <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="btn-primary !w-full !py-3.5">
+              Continue to Book My First Pooja
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </>
         )}
 
-        <button type="submit" className="btn-primary !w-full !py-3.5">
-          Continue to Book My First Pooja
-          <ArrowRight className="h-4 w-4" />
-        </button>
-
         <p className="rounded-2xl bg-saffron-50 px-4 py-3 text-center text-xs leading-relaxed text-ink-soft">
-          Your profile becomes active the moment your first payment is
-          confirmed — then you can view it anytime via{" "}
-          <span className="font-bold text-saffron-700">Login</span> with
-          the same mobile number.
+          Your profile becomes active immediately with Google Sign-Up — already registered?{" "}
+          <Link href="/login" className="font-bold text-saffron-700 hover:underline">
+            Sign In
+          </Link>
         </p>
       </form>
     </div>
