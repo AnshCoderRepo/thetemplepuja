@@ -35,8 +35,13 @@ const SECTIONS: CatalogOverrideSection[] = [
 
 function bearerToken(req: NextRequest): string | null {
   const header = req.headers.get("authorization");
-  if (!header) return null;
-  return header.replace(/^Bearer\s+/i, "").trim() || null;
+  if (header) {
+    const token = header.replace(/^Bearer\s+/i, "").trim();
+    if (token) return token;
+  }
+  const altHeader = req.headers.get("x-admin-token")?.trim();
+  if (altHeader) return altHeader;
+  return req.nextUrl.searchParams.get("token")?.trim() || null;
 }
 
 import { registerDataUrl } from "@/lib/media-cache";
@@ -108,6 +113,16 @@ export async function GET(req: NextRequest) {
     imageUrl: registerDataUrl(p.imageUrl) || p.imageUrl,
   }));
 
+  const mapCreativeBanners = (
+    items?: NonNullable<NonNullable<typeof catalog.siteContent>["pageCreatives"]>["puja"]
+  ) =>
+    Array.isArray(items)
+      ? items.map((item) => ({
+          ...item,
+          imageUrl: registerDataUrl(item.imageUrl) || item.imageUrl,
+        }))
+      : undefined;
+
   const siteContent = catalog.siteContent
     ? {
         ...catalog.siteContent,
@@ -117,6 +132,13 @@ export async function GET(req: NextRequest) {
               bannerImage:
                 registerDataUrl(catalog.siteContent.sradhaArpan.bannerImage) ||
                 catalog.siteContent.sradhaArpan.bannerImage,
+            }
+          : undefined,
+        pageCreatives: catalog.siteContent.pageCreatives
+          ? {
+              puja: mapCreativeBanners(catalog.siteContent.pageCreatives.puja),
+              temples: mapCreativeBanners(catalog.siteContent.pageCreatives.temples),
+              blog: mapCreativeBanners(catalog.siteContent.pageCreatives.blog),
             }
           : undefined,
         footer: catalog.siteContent.footer

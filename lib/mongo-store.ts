@@ -307,13 +307,49 @@ export const mongoStore: PersistenceStore = {
   async saveSessions(sessions): Promise<void> {
     const db = await getDb();
     const col = db.collection<SessionDoc>("sessions");
-    await col.deleteMany({});
     const entries = Object.entries(sessions);
-    if (entries.length > 0) {
-      await col.insertMany(
-        entries.map(([token, expiresAt]) => ({ _id: token, expiresAt }))
-      );
+    const keepIds = entries.map(([token]) => token);
+    const ops: Array<
+      | { updateOne: { filter: { _id: string }; update: { $set: { expiresAt: number } }; upsert: boolean } }
+      | { deleteMany: { filter: { _id: { $nin: string[] } } } }
+    > = entries.map(([token, expiresAt]) => ({
+      updateOne: {
+        filter: { _id: token },
+        update: { $set: { expiresAt } },
+        upsert: true,
+      },
+    }));
+    ops.push({
+      deleteMany: {
+        filter: { _id: { $nin: keepIds } },
+      },
+    });
+    if (ops.length > 0) {
+      await col.bulkWrite(ops, { ordered: false });
     }
+  },
+
+  async getSessionExpiry(token: string): Promise<number | null> {
+    const doc = await (await getDb())
+      .collection<SessionDoc>("sessions")
+      .findOne({ _id: token });
+    return doc ? doc.expiresAt : null;
+  },
+
+  async saveSession(token: string, expiresAt: number): Promise<void> {
+    await (await getDb())
+      .collection<SessionDoc>("sessions")
+      .updateOne(
+        { _id: token },
+        { $set: { expiresAt } },
+        { upsert: true }
+      );
+  },
+
+  async deleteSession(token: string): Promise<void> {
+    await (await getDb())
+      .collection<SessionDoc>("sessions")
+      .deleteOne({ _id: token });
   },
 
   async getUsers(): Promise<UserProfile[]> {
@@ -369,9 +405,9 @@ export const mongoStore: PersistenceStore = {
       name: user.name,
       gotra: user.gotra,
       city: user.city,
-      email: user.email,
       updatedAt: new Date().toISOString(),
     };
+    if (typeof user.email === "string") setFields.email = user.email;
     if (cleanPhone) setFields.phone = cleanPhone;
     if (user.address) setFields.address = user.address;
     if (user.passwordHash) setFields.passwordHash = user.passwordHash;

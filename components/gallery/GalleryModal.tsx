@@ -30,6 +30,7 @@ import {
 } from "@/lib/gallery-types";
 import { useCatalog } from "@/features/catalog";
 import { useBookingModal } from "@/components/providers";
+import { useModalBackHandler } from "@/hooks";
 
 interface GalleryModalProps {
   item: GalleryItem | null;
@@ -50,17 +51,27 @@ export default function GalleryModal({
   const modalRef = useRef<HTMLDivElement>(null);
 
   const bookingDest = getGalleryItemBookingDestination(item, poojas);
+  const { closeWithHistory } = useModalBackHandler(
+    Boolean(item),
+    onClose,
+    "gallery-modal"
+  );
 
   const handleBookPuja = useCallback(() => {
-    onClose();
     if (bookingDest.url) {
       if (bookingDest.url.startsWith("http://") || bookingDest.url.startsWith("https://")) {
-        window.location.href = bookingDest.url;
+        closeWithHistory(() => {
+          window.location.href = bookingDest.url!;
+        });
       } else {
-        router.push(bookingDest.url);
+        closeWithHistory(() => {
+          router.push(bookingDest.url!);
+        });
       }
+      return;
     }
-  }, [onClose, bookingDest.url, router]);
+    closeWithHistory();
+  }, [closeWithHistory, bookingDest.url, router]);
 
   const photos = item ? getGalleryItemImages(item) : [];
   const videos = item ? getGalleryItemVideos(item) : [];
@@ -165,7 +176,7 @@ export default function GalleryModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        closeWithHistory();
       } else if (e.key === "ArrowLeft" && activeTab === "photos") {
         handlePrevPhoto();
       } else if (e.key === "ArrowRight" && activeTab === "photos") {
@@ -178,7 +189,7 @@ export default function GalleryModal({
       document.body.style.overflow = originalOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [item, onClose, activeTab, handlePrevPhoto, handleNextPhoto]);
+  }, [item, closeWithHistory, activeTab, handlePrevPhoto, handleNextPhoto]);
 
   if (!item) return null;
 
@@ -199,7 +210,7 @@ export default function GalleryModal({
       {/* Backdrop */}
       <div
         className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity"
-        onClick={onClose}
+        onClick={() => closeWithHistory()}
       />
 
       {/* Modal Dialog Card */}
@@ -282,7 +293,7 @@ export default function GalleryModal({
             {/* Close Button */}
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => closeWithHistory()}
               className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-saffron-200/80 bg-white text-ink transition-colors hover:bg-saffron-50 hover:text-saffron-800 active:scale-95 cursor-pointer"
               aria-label="Close modal"
             >

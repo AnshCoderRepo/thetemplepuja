@@ -147,7 +147,15 @@ export default function ShippingPolicyPage() {
               5. Damaged or Undelivered Packages
             </h2>
             <p>
-              In the rare event that a package is received damaged or is misplaced by the courier service, please contact our spiritual desk within 48 hours of delivery notification. We will arrange a fresh, consecrated replacement prasad package to be re-dispatched to your address at <strong>no additional charge</strong>.
+              In the rare event that a package is received damaged or is misplaced by the courier service, please contact our spiritual desk within 48 hours of delivery notification at{" "}
+              <a href={`tel:+91${SITE_CONFIG.contact.phoneRaw}`} className="text-saffron-600 underline font-medium">
+                {SITE_CONFIG.contact.phoneDisplay}
+              </a>{" "}
+              or{" "}
+              <a href={`mailto:${SITE_CONFIG.contact.email}`} className="text-saffron-600 underline font-medium">
+                {SITE_CONFIG.contact.email}
+              </a>
+              . We will arrange a fresh, consecrated replacement prasad package to be re-dispatched to your address at <strong>no additional charge</strong>.
             </p>
           </section>
         </div>

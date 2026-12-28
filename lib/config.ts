@@ -13,6 +13,10 @@
 
 const HIDDEN_PERSONAL_NUMBERS = ["9621014155", "919621014155"];
 
+const DEFAULT_CONTACT_PHONE_RAW = "8765301563";
+const DEFAULT_CONTACT_PHONE_DISPLAY = "+91 87653 01563";
+const DEFAULT_WHATSAPP_NUMBER = "918765301563";
+
 export function isHiddenPhoneNumber(val?: string | null): boolean {
   if (!val) return false;
   const digits = val.replace(/\D/g, "");
@@ -21,22 +25,25 @@ export function isHiddenPhoneNumber(val?: string | null): boolean {
 
 function resolveContactPhoneRaw(): string {
   const envVal = (process.env.NEXT_PUBLIC_CONTACT_PHONE || "").trim();
-  if (isHiddenPhoneNumber(envVal)) return "";
-  return envVal;
+  if (!envVal || isHiddenPhoneNumber(envVal)) return DEFAULT_CONTACT_PHONE_RAW;
+  const digits = envVal.replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : DEFAULT_CONTACT_PHONE_RAW;
 }
 
 function resolveContactPhoneDisplay(): string {
   const envVal = (process.env.NEXT_PUBLIC_CONTACT_PHONE_DISPLAY || "").trim();
-  if (isHiddenPhoneNumber(envVal)) return "";
-  if (envVal) return envVal;
+  if (envVal && !isHiddenPhoneNumber(envVal)) return envVal;
   const raw = resolveContactPhoneRaw();
-  return raw ? `+91 ${raw}` : "";
+  if (raw === DEFAULT_CONTACT_PHONE_RAW) return DEFAULT_CONTACT_PHONE_DISPLAY;
+  return raw.length === 10 ? `+91 ${raw.slice(0, 5)} ${raw.slice(5)}` : DEFAULT_CONTACT_PHONE_DISPLAY;
 }
 
 function resolveWhatsAppNumber(): string {
   const envVal = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "").trim();
-  if (isHiddenPhoneNumber(envVal)) return "";
-  return envVal;
+  if (!envVal || isHiddenPhoneNumber(envVal)) return DEFAULT_WHATSAPP_NUMBER;
+  const digits = envVal.replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  return digits.length >= 11 ? digits : DEFAULT_WHATSAPP_NUMBER;
 }
 
 export const SITE_CONFIG = {

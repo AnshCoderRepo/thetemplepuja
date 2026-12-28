@@ -1,17 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Globe, Menu, X, Phone, Mail, UserRound, ChevronRight, Wallet } from "lucide-react";
-import { SITE_CONFIG } from "@/lib/config";
+import { usePathname, useRouter } from "next/navigation";
+import { Globe, Menu, X, Phone, Mail, UserRound, ChevronRight, Wallet, Bot } from "lucide-react";
+import { SITE_CONFIG, getWhatsAppUrl } from "@/lib/config";
 import { useI18n, useLoginModal } from "@/components/providers";
+import { useModalBackHandler } from "@/hooks";
 import { BrandLogo } from "@/components/common";
 import LanguageToggle from "@/components/common/LanguageToggle/LanguageToggle";
 import { SUPPORTED_LANGUAGES } from "@/lib/i18n";
 import { formatINR } from "@/lib/format";
 import { getDevoteePhone, getDevoteeToken } from "@/lib/storage";
 import { getProfileCopy } from "@/features/devotees/i18n/profileCopy";
+
+function WhatsAppIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M12.03 2a10 10 0 0 0-8.6 15.1L2 22l5.05-1.33A10 10 0 1 0 12.03 2Zm0 18.2a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3 .79.8-2.92-.2-.3A8.2 8.2 0 1 1 12.03 20.2Zm4.5-6.15c-.25-.12-1.46-.72-1.69-.8-.22-.08-.39-.12-.55.13-.17.24-.64.8-.78.96-.15.17-.29.19-.54.06-.24-.12-1.03-.38-1.97-1.22-.73-.65-1.22-1.45-1.36-1.7-.14-.24-.01-.38.11-.5.11-.11.24-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.23.24-.86.84-.86 2.05 0 1.21.88 2.38 1 2.55.13.16 1.73 2.64 4.19 3.7.59.25 1.04.4 1.4.51.59.19 1.13.16 1.55.1.48-.07 1.46-.6 1.67-1.17.2-.58.2-1.07.14-1.17-.06-.11-.23-.17-.47-.29Z" />
+    </svg>
+  );
+}
 
 export const navLinks = [
   { label: "Home", href: "/" },
@@ -33,7 +42,14 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
   const { openLoginModal } = useLoginModal();
   const profileCopy = getProfileCopy(locale);
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const closeMobileMenuState = useCallback(() => setMobileMenuOpen(false), []);
+  const { closeWithHistory: closeMobileMenuWithHistory } = useModalBackHandler(
+    mobileMenuOpen,
+    closeMobileMenuState,
+    "mobile-menu"
+  );
   const [devoteeAccount, setDevoteeAccount] = useState<{
     name?: string;
     phone?: string;
@@ -134,13 +150,12 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
   const profileInitial = (devoteeAccount?.name?.trim()[0] || "").toUpperCase();
 
   const toggleMobileMenu = () => {
-    setMobileMenuOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        window.dispatchEvent(new CustomEvent("close-ai-guide"));
-      }
-      return next;
-    });
+    if (mobileMenuOpen) {
+      closeMobileMenuWithHistory();
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("close-ai-guide"));
+    setMobileMenuOpen(true);
   };
 
   const activeNavLinks = [
@@ -227,6 +242,28 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
 
         {/* Desktop Action & Mobile Menu Button */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <a
+            href={getWhatsAppUrl()}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Chat on WhatsApp"
+            title="WhatsApp"
+            className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-full border border-emerald-200/90 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:border-emerald-300 transition-colors shrink-0"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+          </a>
+
+          <button
+            type="button"
+            data-ai-guide-trigger="true"
+            onClick={() => window.dispatchEvent(new CustomEvent("open-ai-guide"))}
+            aria-label="Open Pandit AI Chatbot"
+            title="Pandit AI"
+            className="hidden lg:inline-flex h-9 w-9 items-center justify-center rounded-full border border-saffron-200/90 bg-saffron-50 text-saffron-700 hover:bg-saffron-100 hover:border-saffron-300 transition-colors shrink-0 cursor-pointer"
+          >
+            <Bot className="h-4 w-4" />
+          </button>
+
           {/* Language Switcher in Navbar */}
           <LanguageToggle />
 
@@ -299,7 +336,10 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
           {devoteeAccount ? (
             <Link
               href={profileHref}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={(e) => {
+                e.preventDefault();
+                closeMobileMenuWithHistory(() => router.push(profileHref));
+              }}
               className="mb-1 flex items-center justify-between gap-3 rounded-2xl border border-saffron-200 bg-white px-3.5 py-2.5 shadow-xs hover:border-saffron-400 transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
@@ -340,8 +380,7 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
             <button
               type="button"
               onClick={() => {
-                setMobileMenuOpen(false);
-                openLoginModal();
+                closeMobileMenuWithHistory(() => openLoginModal());
               }}
               className="mb-1 flex w-full items-center justify-between gap-3 rounded-2xl border border-saffron-200 bg-white px-3.5 py-2.5 text-left shadow-xs hover:border-saffron-400 transition-colors cursor-pointer"
             >
@@ -380,10 +419,14 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
                 key={link.href}
                 href={link.href}
                 prefetch={true}
-                onClick={() => {
-                  setMobileMenuOpen(false);
+                onClick={(e) => {
+                  e.preventDefault();
                   if (pathname === link.href) {
-                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    closeMobileMenuWithHistory(() => {
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    });
+                  } else {
+                    closeMobileMenuWithHistory(() => router.push(link.href));
                   }
                 }}
                 className={`rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
@@ -399,10 +442,13 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
                 key={link.href}
                 href={link.href}
                 onClick={(e) => {
-                  setMobileMenuOpen(false);
                   if (link.href === "/#contact" || link.href === "#contact") {
                     e.preventDefault();
-                    window.dispatchEvent(new CustomEvent("open-chat-widget"));
+                    closeMobileMenuWithHistory(() => {
+                      window.dispatchEvent(new CustomEvent("open-chat-widget"));
+                    });
+                  } else {
+                    closeMobileMenuWithHistory();
                   }
                 }}
                 className="rounded-xl px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-saffron-50 hover:text-saffron-700"
@@ -446,6 +492,33 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
             </div>
           </div>
 
+          {/* Quick WhatsApp & AI Chatbot Actions in Mobile Sidebar */}
+          <div className="flex items-center justify-center gap-3 rounded-xl border border-saffron-200/80 bg-white/90 px-3.5 py-2.5">
+            <a
+              href={getWhatsAppUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Chat on WhatsApp"
+              title="WhatsApp"
+              onClick={() => closeMobileMenuWithHistory()}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+            >
+              <WhatsAppIcon className="h-5 w-5 shrink-0" />
+            </a>
+            <button
+              type="button"
+              data-ai-guide-trigger="true"
+              aria-label="Open Pandit AI Chatbot"
+              title="Pandit AI"
+              onClick={() =>
+                closeMobileMenuWithHistory(() => window.dispatchEvent(new CustomEvent("open-ai-guide")))
+              }
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-saffron-200 bg-saffron-50 text-saffron-700 hover:bg-saffron-100 transition-colors cursor-pointer"
+            >
+              <Bot className="h-5 w-5 shrink-0" />
+            </button>
+          </div>
+
           {/* Quick Customer Care Contact in Mobile Drawer */}
           <div className="mt-1 flex items-center justify-between gap-3 rounded-xl border border-saffron-200/80 bg-white/90 px-3.5 py-2.5">
             <p className="text-[10px] font-bold text-ink-muted uppercase tracking-wider">
@@ -457,7 +530,7 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
                   href={`tel:${SITE_CONFIG.contact.phoneRaw || SITE_CONFIG.contact.phoneDisplay}`}
                   aria-label={`Call Customer Care (${SITE_CONFIG.contact.phoneDisplay || SITE_CONFIG.contact.phoneRaw})`}
                   title={SITE_CONFIG.contact.phoneDisplay || SITE_CONFIG.contact.phoneRaw}
-                  onClick={() => setMobileMenuOpen(false)}
+                  onClick={() => closeMobileMenuWithHistory()}
                   className="flex h-9 w-9 items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
                 >
                   <Phone className="h-4 w-4 shrink-0" />
@@ -467,7 +540,7 @@ export default function Navbar({ hasSolidBackground = true }: NavbarProps) {
                 href={`mailto:${SITE_CONFIG.contact.email}`}
                 aria-label={`Email Customer Care (${SITE_CONFIG.contact.email})`}
                 title={SITE_CONFIG.contact.email}
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={() => closeMobileMenuWithHistory()}
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-saffron-200 bg-saffron-50 text-saffron-700 hover:bg-saffron-100 transition-colors"
               >
                 <Mail className="h-4 w-4 shrink-0" />

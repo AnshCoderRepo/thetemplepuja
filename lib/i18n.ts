@@ -1720,3 +1720,10 @@ export const translations = {
 /** Flat lookup type — every dot-separated key is accessible. */
 export type TranslationKey = keyof typeof translations.en;
 
+export function parseValidLocale(value?: string | null): Locale | null {
+  if (value === "en" || value === "hi" || value === "te" || value === "ta") {
+    return value;
+  }
+  return null;
+}
+

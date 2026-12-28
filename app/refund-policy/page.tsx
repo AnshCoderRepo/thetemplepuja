@@ -177,6 +177,12 @@ export default function RefundPolicyPage() {
             </p>
             <div className="mt-3 space-y-2 text-xs sm:text-sm">
               <p>
+                📞 <strong>Helpline / WhatsApp:</strong>{" "}
+                <a href={`tel:+91${SITE_CONFIG.contact.phoneRaw}`} className="text-saffron-600 underline font-medium">
+                  {SITE_CONFIG.contact.phoneDisplay}
+                </a>
+              </p>
+              <p>
                 📧 <strong>Email:</strong>{" "}
                 <a href={`mailto:${SITE_CONFIG.contact.email}`} className="text-saffron-600 underline font-medium">
                   {SITE_CONFIG.contact.email}

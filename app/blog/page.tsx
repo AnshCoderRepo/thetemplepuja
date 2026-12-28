@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Footer } from "@/components/layout";
-import { JsonLd } from "@/components/common";
+import { JsonLd, PageCreativeHeader } from "@/components/common";
 import { activeBlogPosts } from "@/lib/blog-data";
 import { getResolvedCatalog } from "@/lib/server-store";
 import { SITE_URL, breadcrumbListLd } from "@/lib/seo";
@@ -73,23 +73,17 @@ export default async function BlogListingPage() {
   return (
     <>
       <JsonLd data={[breadcrumbListLd(breadcrumbs), blogItemListLd]} />
-      <main className="bg-cream min-h-screen pt-24 sm:pt-36 md:pt-44 lg:pt-48 pb-20">
-        {/* Hero Section */}
-        <section className="container-px py-8 sm:py-12 text-center max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 rounded-full border border-saffron-300/80 bg-saffron-50 px-4 py-1.5 text-xs font-bold text-saffron-800 shadow-2xs mb-4">
-            <Sparkles className="h-3.5 w-3.5 text-saffron-600" />
-            <span>Spiritual Knowledge & Vedic Wisdom</span>
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl md:text-5xl font-extrabold text-ink leading-tight">
-            Vedic Ritual Guides & Sacred Puja Insights
-          </h1>
-          <p className="mt-4 text-sm sm:text-base text-ink-soft max-w-2xl mx-auto leading-relaxed">
-            Understand the timeless significance of ancient Vedic mantras, auspicious astrological muhurats, ritual vidhi, and sacred poojas performed at India&apos;s historic temples.
-          </p>
-        </section>
+      <main className="bg-cream min-h-screen pb-20">
+        {/* Creative Page Header Banners */}
+        <PageCreativeHeader
+          page="blog"
+          srHeading="Vedic Ritual Guides & Sacred Puja Insights"
+          initialCreatives={catalog.siteContent?.pageCreatives?.blog}
+          containerClassName="pt-20 sm:pt-28 md:pt-36 lg:pt-40 pb-6 sm:pb-8 bg-cream"
+        />
 
         {/* Interactive Filter Toolbar & Article Cards */}
-        <section className="container-px max-w-7xl mx-auto">
+        <section id="blog-grid" className="container-px max-w-7xl mx-auto scroll-mt-24">
           <BlogListingClient initialPosts={publishedPosts} />
 
           {/* Bottom Promotional CTA */}

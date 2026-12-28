@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Building2, Clock, MapPin, Search, Sparkles, X } from "lucide-react";
+import { Building2, Clock, MapPin, Search, X } from "lucide-react";
 import {
   activeTemples,
   getLocalizedTempleDescription,
@@ -11,13 +11,18 @@ import {
 } from "@/lib/data";
 import { useCatalog } from "@/features/catalog";
 import { useI18n } from "@/components/providers";
-import { TempleImage } from "@/components/common";
+import { PageCreativeHeader, TempleImage } from "@/components/common";
+import type { PageCreativeBanner } from "@/lib/cms-types";
 
 interface TemplesListingClientProps {
   initialTemples: Temple[];
+  initialCreatives?: PageCreativeBanner[];
 }
 
-export default function TemplesListingClient({ initialTemples }: TemplesListingClientProps) {
+export default function TemplesListingClient({
+  initialTemples,
+  initialCreatives,
+}: TemplesListingClientProps) {
   const { temples: catalogTemples } = useCatalog();
   const { t, locale } = useI18n();
 
@@ -65,24 +70,15 @@ export default function TemplesListingClient({ initialTemples }: TemplesListingC
   }, [templesList, search, selectedDeity]);
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-24 md:pb-20 pt-24 sm:pt-36 md:pt-44 lg:pt-48">
-      <div className="container-px mx-auto max-w-6xl space-y-8">
-        {/* Hero / Header Section */}
-        <div className="rounded-3xl border border-saffron-200/90 bg-gradient-to-br from-amber-500/10 via-saffron-50 to-orange-50/40 p-6 sm:p-10 shadow-sm relative overflow-hidden">
-          <div className="relative z-10 max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron-300 bg-white/80 px-3.5 py-1 text-xs font-bold text-saffron-800 shadow-xs backdrop-blur-xs">
-              <Sparkles className="h-3.5 w-3.5 text-saffron-600" />
-              <span>{t("temples.verifiedShrine")}</span>
-            </div>
-            <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-ink">
-              {t("temples.pageTitle")}
-            </h1>
-            <p className="text-xs sm:text-sm text-ink-soft leading-relaxed">
-              {t("temples.pageSubtitle")}
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen bg-slate-50/60 pb-24 md:pb-20">
+      <PageCreativeHeader
+        page="temples"
+        srHeading={t("temples.pageTitle")}
+        initialCreatives={initialCreatives}
+        containerClassName="pt-20 sm:pt-28 md:pt-36 lg:pt-40 pb-5 sm:pb-6 bg-transparent"
+      />
 
+      <div id="temples-grid" className="container-px mx-auto max-w-7xl space-y-8 scroll-mt-24">
         {/* Search & Filter Controls */}
         <div className="rounded-2xl border border-saffron-200/80 bg-white p-4 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row gap-3">

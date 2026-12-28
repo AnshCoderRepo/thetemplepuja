@@ -322,6 +322,72 @@ describe("Google Login & Sign-Up (Firebase Auth + Devotee Store)", () => {
       expect((await clearRes.json()).user.photoUrl).toBeUndefined();
     });
 
+    it("saves even when editing a single profile field via PATCH /api/users/me and accepts X-Devotee-Token", async () => {
+      const token = makeJwtWithPayload({
+        sub: "g-uid-single",
+        email: "singlefield@gmail.com",
+        name: "Single Field User",
+        picture: "https://lh3.googleusercontent.com/a/single-field-pic",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      });
+
+      const signupRes = await googleRoute.POST(
+        new NextRequest("http://localhost/api/users/google-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ firebaseIdToken: token }),
+        })
+      );
+      const signupBody = await signupRes.json();
+
+      // 1. Update only Gotra (leaving name, city, phone, photoUrl untouched)
+      const gotraRes = await meRoute.PATCH(
+        new NextRequest("http://localhost/api/users/me", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Devotee-Token": signupBody.token,
+            Cookie: "devotee_session=stale.invalid.cookie",
+          },
+          body: JSON.stringify({ gotra: "Bharadwaj" }),
+        })
+      );
+      expect(gotraRes.status).toBe(200);
+      const gotraBody = await gotraRes.json();
+      expect(gotraBody.user.gotra).toBe("Bharadwaj");
+      expect(gotraBody.user.name).toBe("Single Field User");
+      expect(gotraBody.user.photoUrl).toBe("https://lh3.googleusercontent.com/a/single-field-pic");
+
+      // 2. Update only City
+      const cityRes = await meRoute.PATCH(
+        new NextRequest("http://localhost/api/users/me", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${gotraBody.token}`,
+          },
+          body: JSON.stringify({ city: "Varanasi" }),
+        })
+      );
+      expect(cityRes.status).toBe(200);
+      const cityBody = await cityRes.json();
+      expect(cityBody.user.city).toBe("Varanasi");
+      expect(cityBody.user.gotra).toBe("Bharadwaj");
+
+      // 3. Empty/no-op patch still succeeds cleanly
+      const emptyRes = await meRoute.PATCH(
+        new NextRequest("http://localhost/api/users/me", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${cityBody.token}`,
+          },
+          body: JSON.stringify({}),
+        })
+      );
+      expect(emptyRes.status).toBe(200);
+    });
+
     it("prevents hijacking an existing user's mobile number on Google Auth or PATCH /api/users/me", async () => {
       await store.upsertUserBooking({
         name: "Existing Owner",

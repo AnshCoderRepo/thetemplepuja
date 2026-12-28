@@ -99,4 +99,35 @@ describe("Public Navbar & Route Scoping", () => {
       }
     });
   });
+
+  describe("Desktop Navbar & Mobile Sidebar WhatsApp and Pandit AI Chatbot controls", () => {
+    it("exposes WhatsApp and Pandit AI Chatbot actions in top navbar (desktop) and inside mobile sidebar", () => {
+      const navbarSource = fs.readFileSync(
+        path.join(process.cwd(), "components/layout/Navbar/Navbar.tsx"),
+        "utf8"
+      );
+
+      const desktopSectionMatch = navbarSource.match(
+        /\{\/\* Desktop Action & Mobile Menu Button \*\/\}[\s\S]*?<LanguageToggle \/>/
+      );
+      expect(desktopSectionMatch).not.toBeNull();
+      const desktopSection = desktopSectionMatch![0];
+      expect(desktopSection).toContain("hidden lg:inline-flex");
+      expect(desktopSection).toContain("getWhatsAppUrl()");
+      expect(desktopSection).toContain('new CustomEvent("open-ai-guide")');
+      expect(desktopSection).not.toContain("<span>WhatsApp</span>");
+      expect(desktopSection).not.toContain("<span>Pandit AI</span>");
+
+      const mobileSidebarMatch = navbarSource.match(
+        /\{\/\* Quick WhatsApp & AI Chatbot Actions in Mobile Sidebar \*\/\}[\s\S]*?\{\/\* Quick Customer Care Contact in Mobile Drawer \*\/\}/
+      );
+      expect(mobileSidebarMatch).not.toBeNull();
+      const mobileSidebarSection = mobileSidebarMatch![0];
+      expect(mobileSidebarSection).toContain("getWhatsAppUrl()");
+      expect(mobileSidebarSection).toContain('closeMobileMenuWithHistory(');
+      expect(mobileSidebarSection).toContain('new CustomEvent("open-ai-guide")');
+      expect(mobileSidebarSection).not.toContain("<span>WhatsApp</span>");
+      expect(mobileSidebarSection).not.toContain("<span>Pandit AI</span>");
+    });
+  });
 });

@@ -90,7 +90,7 @@ export interface BookingFlowProps {
   initialDate?: string | null;
   initialTime?: string | null;
   isModal?: boolean;
-  onClose?: () => void;
+  onClose?: (afterClose?: () => void) => void;
   scrollContainerRef?: React.RefObject<HTMLDivElement | null>;
   resumeData?: ResumeBookingData | null;
 }

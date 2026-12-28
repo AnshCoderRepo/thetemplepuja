@@ -19,6 +19,8 @@ function bearerToken(req: NextRequest): string | null {
     const token = header.replace(/^Bearer\s+/i, "").trim();
     if (token) return token;
   }
+  const altHeader = req.headers.get("x-admin-token")?.trim();
+  if (altHeader) return altHeader;
   return req.nextUrl.searchParams.get("token")?.trim() || null;
 }
 

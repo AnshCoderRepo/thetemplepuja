@@ -17,6 +17,8 @@ function bearerToken(req: NextRequest): string | null {
     const token = header.replace(/^Bearer\s+/i, "").trim();
     if (token) return token;
   }
+  const altHeader = req.headers.get("x-admin-token")?.trim();
+  if (altHeader) return altHeader;
   return req.nextUrl.searchParams.get("token")?.trim() || null;
 }
 
@@ -39,14 +41,17 @@ export async function GET(req: NextRequest) {
     const packages = await getStandalonePackages(statusFilter);
     const catalog = await getResolvedCatalog();
 
-    return NextResponse.json({
-      success: true,
-      packages,
-      availablePoojas: (catalog.poojas || []).map((p) => ({
-        slug: p.slug,
-        name: p.title,
-      })),
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        packages,
+        availablePoojas: (catalog.poojas || []).map((p) => ({
+          slug: p.slug,
+          name: p.title,
+        })),
+      },
+      { headers: { "Cache-Control": "private, no-store, must-revalidate" } }
+    );
   } catch (err: unknown) {
     console.error("[admin-packages] GET error:", err);
     return NextResponse.json(

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { BookPageHeader } from "@/components/layout";
-import { JsonLd } from "@/components/common";
+import { JsonLd, PageCreativeHeader } from "@/components/common";
 import { PoojaCatalog } from "@/features/catalog";
 import { activePoojas } from "@/lib/data";
 import { getResolvedCatalog } from "@/lib/server-store";
@@ -35,8 +34,12 @@ export default async function BookPage() {
   return (
     <>
       <JsonLd data={[breadcrumbListLd(breadcrumbs), itemListLd(activePoojas(catalog.poojas))]} />
-      <BookPageHeader />
-      <section className="section-pad bg-cream pb-24 md:pb-24">
+      <PageCreativeHeader
+        page="puja"
+        srHeading="Book Pooja Online"
+        initialCreatives={catalog.siteContent?.pageCreatives?.puja}
+      />
+      <section id="pooja-catalog" className="section-pad bg-cream pt-4 sm:pt-6 pb-24 md:pb-24">
         <PoojaCatalog />
       </section>
     </>

@@ -16,20 +16,16 @@ import {
   Star,
   Users,
 } from "lucide-react";
-import { useBookingModal, useI18n } from "@/components/providers";
+import { useI18n } from "@/components/providers";
 import { ImagePreviewModal, PoojaImage } from "@/components/common";
 import {
   type Pooja,
   type Temple,
   getLocalizedPoojaTitle,
   getPoojaBannerImage,
-  getPoojaSchedule,
   isPoojaLiveStreamAvailable,
   getLocalizedTempleName,
 } from "@/lib/data";
-import { formatINR } from "@/lib/format";
-import { trackBookingStart } from "@/lib/meta-pixel";
-import { trackBookingCtaClick } from "@/lib/gtag";
 import type { PujaContentDetails } from "@/lib/puja-content";
 
 interface PujaHeroProps {
@@ -40,29 +36,12 @@ interface PujaHeroProps {
 
 export default function PujaHero({ pooja, content, temple }: PujaHeroProps) {
   const { locale, t } = useI18n();
-  const { openBooking } = useBookingModal();
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const locTitle = getLocalizedPoojaTitle(pooja, locale);
   const bannerImage = getPoojaBannerImage(pooja);
-  const schedule = getPoojaSchedule(pooja);
   const hasLiveStream = isPoojaLiveStreamAvailable(pooja);
   const isHome = pooja.type === "home";
-
-  const handleBookNow = () => {
-    trackBookingStart({
-      content_name: locTitle || pooja.title,
-      content_ids: [pooja.slug],
-      value: pooja.price,
-      currency: "INR",
-    });
-    trackBookingCtaClick({
-      slug: pooja.slug,
-      title: locTitle || pooja.title,
-      location: temple ? temple.name : "Vedic Seva",
-    });
-    openBooking(pooja.slug);
-  };
 
   const customBadgeText =
     pooja.showBadge !== false && pooja.badge && pooja.badge.trim()
@@ -277,54 +256,6 @@ export default function PujaHero({ pooja, content, temple }: PujaHeroProps) {
                 {isHome ? "Doorstep Visit" : "Online & Live Stream"}
               </span>
             </div>
-          </div>
-
-          {/* Price & Primary CTA Bar */}
-          <div className="rounded-2xl border-2 border-saffron-300/80 bg-gradient-to-r from-saffron-50/60 via-amber-50/50 to-orange-50/40 p-5 sm:p-6 shadow-soft space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-saffron-800">
-                  Starting Seva Dakshina
-                </span>
-                <div className="flex items-baseline gap-2.5 mt-0.5">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-saffron-950">
-                    {formatINR(pooja.price)}
-                  </span>
-                  {pooja.originalPrice && pooja.originalPrice > pooja.price && (
-                    <span className="text-sm font-medium text-ink-soft/60 line-through">
-                      {formatINR(pooja.originalPrice)}
-                    </span>
-                  )}
-                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md">
-                    All Samagri Included
-                  </span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleBookNow}
-                  className="btn-primary text-xs sm:text-base font-bold !py-3 !px-5 sm:!py-3.5 sm:!px-7 whitespace-nowrap shadow-md hover:shadow-lg transition-all text-center"
-                >
-                  {pooja.ctaText || "Book Puja Now"}
-                </button>
-                <a
-                  href="#packages"
-                  className="btn-ghost text-xs sm:text-sm font-bold py-2.5 px-4 whitespace-nowrap text-center border border-saffron-300 hover:bg-saffron-100/50 rounded-xl transition-all"
-                >
-                  View Packages
-                </a>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-ink-soft flex items-center gap-1.5 pt-1 border-t border-saffron-200/60">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-              <span>
-                100% Secure Checkout via Razorpay • Full family Gotra & Name Sankalp included.
-              </span>
-            </p>
           </div>
         </div>
       </div>

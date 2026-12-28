@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearCatalogOverrides,
   getResolvedCatalog,
@@ -313,6 +313,204 @@ describe("Multi-Language Automatic Synchronization Engine", () => {
     expect(catalog.siteContent.hero?.hindiTitle).toBe("प्रामाणिक मंदिर पूजा बुक करें");
     expect(catalog.siteContent.hero?.teluguTitle).toBe("ప్రామాణిక ఆలయ పూజలను బుక్ చేయండి");
     expect(catalog.siteContent.hero?.tamilTitle).toBe("அங்கீகரிக்கப்பட்ட கோயில் பூஜைகளை பதிவு செய்யுங்கள்");
+  });
+
+  it("persists and exposes Page Header Creatives for puja, temples, and blog with mobile + admin controls", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const root = path.resolve(__dirname, "../..");
+
+    await saveSiteContent({
+      pageCreatives: {
+        puja: [
+          {
+            id: "custom-puja-1",
+            page: "puja",
+            displayMode: "artwork_card",
+            themeGradient: "from-[#2e1065] via-[#4c1d95] to-[#6d28d9]",
+            badge: "Special",
+            hindiBadge: "विशेष",
+            title: "Shiv Prem Puja",
+            hindiTitle: "शिव प्रेम पूजा",
+            subtitle: "For divine harmony",
+            ctaText: "Book now",
+            ctaLink: "/puja/rudrabhishek",
+            active: true,
+          },
+        ],
+      },
+    });
+
+    const catalog = await getResolvedCatalog();
+    expect(catalog.siteContent.pageCreatives?.puja?.[0]?.title).toBe("Shiv Prem Puja");
+    expect(catalog.siteContent.pageCreatives?.puja?.[0]?.hindiTitle).toBe("शिव प्रेम पूजा");
+
+    const headerSrc = fs.readFileSync(
+      path.join(root, "components/common/PageCreativeHeader.tsx"),
+      "utf8"
+    );
+    const { DEFAULT_SITE_CONTENT } = await import("@/lib/cms-types");
+    const pujaPage = fs.readFileSync(path.join(root, "app/puja/page.tsx"), "utf8");
+    const templesClient = fs.readFileSync(
+      path.join(root, "app/temples/TemplesListingClient.tsx"),
+      "utf8"
+    );
+    const blogPage = fs.readFileSync(path.join(root, "app/blog/page.tsx"), "utf8");
+    const cmsMgr = fs.readFileSync(path.join(root, "components/admin/CmsManager.tsx"), "utf8");
+
+    expect(DEFAULT_SITE_CONTENT.pageCreatives).toEqual({
+      puja: [],
+      temples: [],
+      blog: [],
+    });
+    expect(headerSrc).toContain("md:w-1/2");
+    expect(headerSrc).toContain("advanceSlide");
+    expect(headerSrc).toContain("transition-transform duration-700");
+    expect(pujaPage).toContain("PageCreativeHeader");
+    expect(pujaPage).not.toContain("BookPageHeader");
+    expect(templesClient).toContain("PageCreativeHeader");
+    expect(templesClient).not.toContain('t("temples.verifiedShrine")');
+    expect(blogPage).toContain("PageCreativeHeader");
+    expect(blogPage).not.toContain("Spiritual Knowledge & Vedic Wisdom");
+    expect(cmsMgr).toContain("CmsPageCreativesEditor");
+  });
+
+  it("resolves creative source locale accurately, auto-syncs missing/updated header titles on save, and picks localized creative titles", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const root = path.resolve(__dirname, "../..");
+
+    const {
+      resolveCreativeSourceLocale,
+      detectTextScriptLocale,
+      pickLocalizedField,
+    } = await import("@/lib/cms-creatives");
+
+    // 1. Even if admin switched to HI tab, empty hindiTitle with English title must resolve "en"
+    expect(
+      resolveCreativeSourceLocale(
+        {
+          id: "c-1",
+          page: "puja",
+          title: "Maha Shivratri Special Puja",
+          hindiTitle: "",
+          ctaText: "Explore Now",
+          hindiCtaText: "अभी देखें",
+        },
+        "hi"
+      )
+    ).toBe("en");
+
+    // 2. If Devanagari text is entered on EN tab, script detector resolves "hi"
+    expect(detectTextScriptLocale("महाशिवरात्रि विशेष पूजा")).toBe("hi");
+    expect(
+      resolveCreativeSourceLocale(
+        {
+          id: "c-2",
+          page: "temples",
+          title: "महाशिवरात्रि विशेष पूजा",
+        },
+        "en"
+      )
+    ).toBe("hi");
+
+    // 3. Localized header title switches cleanly across en / hi / te / ta
+    const banner = {
+      title: "Sacred Pujas",
+      hindiTitle: "पावन पूजा",
+      teluguTitle: "పవిత్ర పూజలు",
+      tamilTitle: "புனித பூஜைகள்",
+    };
+    expect(pickLocalizedField("en", banner.title, banner.hindiTitle, banner.teluguTitle, banner.tamilTitle)).toBe("Sacred Pujas");
+    expect(pickLocalizedField("hi", banner.title, banner.hindiTitle, banner.teluguTitle, banner.tamilTitle)).toBe("पावन पूजा");
+    expect(pickLocalizedField("te", banner.title, banner.hindiTitle, banner.teluguTitle, banner.tamilTitle)).toBe("పవిత్ర పూజలు");
+    expect(pickLocalizedField("ta", banner.title, banner.hindiTitle, banner.teluguTitle, banner.tamilTitle)).toBe("புனித பூஜைகள்");
+    expect(pickLocalizedField("en", "", banner.hindiTitle, "", "")).toBe("पावन पूजा");
+
+    // 4. Editor auto-syncs missing or changed fields during handleSaveDraft
+    const editorSrc = fs.readFileSync(
+      path.join(root, "components/admin/CmsPageCreativesEditor.tsx"),
+      "utf8"
+    );
+    expect(editorSrc).toContain("fieldsNeedingSync");
+    expect(editorSrc).toContain("manuallyEditedFields");
+    expect(editorSrc).toContain("resolveCreativeSourceLocale");
+  });
+
+  it("does not concatenate detected lang code from Google Chrome translate responses", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify([["शिव प्रेम पूजा", "en"]]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    try {
+      const { translateText } = await import("@/lib/translate-service");
+      const out = await translateText("Shiv Prem Puja Unique Header Title", "en", "hi");
+      expect(out).toBe("शिव प्रेम पूजा");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("rejects untranslated cross-script output, disambiguates 'Book Puja', and never leaks English into translateFieldsToAllLanguages targets", async () => {
+    let callCount = 0;
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const u = String(url);
+      if (u.includes("clients5.google.com")) {
+        callCount += 1;
+        // Simulate first engine echoing unchanged English back on cross-script call
+        return new Response(JSON.stringify(["Book Sacred Vedic Pujas Cascade"]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (u.includes("api.mymemory.translated.net")) {
+        // Verify "Book" was disambiguated to "Reserve" before MT
+        expect(decodeURIComponent(u)).toContain("Reserve Sacred Vedic Pujas Cascade");
+        return new Response(
+          JSON.stringify({ responseData: { translatedText: "पवित्र वैदिक पूजाएं आरक्षित करें" } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (u.includes("/api/translate")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            translations: {
+              hi: { title: "पावन पूजा" },
+              te: { title: "" },
+              ta: {},
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("{}", { status: 404 });
+    });
+
+    try {
+      const { translateText } = await import("@/lib/translate-service");
+      const hiOut = await translateText("Book Sacred Vedic Pujas Cascade", "en", "hi");
+      expect(callCount).toBe(1);
+      expect(hiOut).toContain("बुक करें");
+      expect(hiOut).not.toContain("पुस्तक");
+
+      const { translateFieldsToAllLanguages } = await import("@/lib/translate-client");
+      const map = await translateFieldsToAllLanguages(
+        { title: "Sacred Vedic Pujas", subtitle: "With Certified Pandits" },
+        "en"
+      );
+      expect(map.en.title).toBe("Sacred Vedic Pujas");
+      expect(map.hi.title).toBe("पावन पूजा");
+      // Never leak untranslated English into failed/empty target keys
+      expect(map.hi.subtitle).toBeUndefined();
+      expect(map.te.title).toBeUndefined();
+      expect(map.ta.title).toBeUndefined();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
 

@@ -194,7 +194,12 @@ export async function fetchCurrentDevotee(): Promise<UserProfile | null> {
     const token = getDevoteeToken();
     const res = await fetch("/api/users/me", {
       cache: "no-store",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: token
+        ? {
+            Authorization: `Bearer ${token}`,
+            "X-Devotee-Token": token,
+          }
+        : {},
     });
     if (!res.ok) return null;
     const body = (await res.json().catch(() => ({}))) as {
@@ -219,14 +224,19 @@ export async function updateCurrentDevoteeProfile(updates: {
   gotra?: string;
   city?: string;
   photoUrl?: string;
-}): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+}): Promise<{ ok: boolean; status?: number; user?: UserProfile; error?: string }> {
   try {
     const token = getDevoteeToken();
     const res = await fetch("/api/users/me", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(token
+          ? {
+              Authorization: `Bearer ${token}`,
+              "X-Devotee-Token": token,
+            }
+          : {}),
       },
       body: JSON.stringify(updates),
     });
@@ -237,13 +247,17 @@ export async function updateCurrentDevoteeProfile(updates: {
       error?: string;
     };
     if (!res.ok || !body.ok || !body.user) {
-      return { ok: false, error: body.error || "Failed to save profile details." };
+      return {
+        ok: false,
+        status: res.status,
+        error: body.error || "Failed to save profile details.",
+      };
     }
     setDevoteeSession(body.user.phone || "", body.token || token || undefined);
     if (body.user.phone) {
       mergeUserFromServer(body.user);
     }
-    return { ok: true, user: body.user };
+    return { ok: true, status: res.status, user: body.user };
   } catch {
     return { ok: false, error: "Network error saving profile details." };
   }

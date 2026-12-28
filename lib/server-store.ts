@@ -2,7 +2,7 @@
 // persistence goes through a PersistenceStore — MongoDB Atlas by default,
 // with an in-memory store as the fallback (tests, or when Mongo is
 // unreachable). Never import this from a client component.
-import { randomBytes } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import bcrypt from "bcryptjs";
 import {
   coupons as staticCoupons,
@@ -130,7 +130,9 @@ export async function withFallback<T>(
       return result;
     } catch (err) {
       lastError = err;
-      if (s === mongoStore) {
+      const errCode = (err as { code?: number })?.code;
+      // Never mark MongoDB offline on logical/duplicate-key errors (E11000) — only on connectivity errors.
+      if (s === mongoStore && errCode !== 11000) {
         mongoDownUntil = Date.now() + MONGO_RETRY_MS;
         console.error(
           "[server-store] MongoDB unreachable — falling back to local storage:",
@@ -493,12 +495,80 @@ export async function adminCredsAreDefault(): Promise<boolean> {
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 const sessionEmailMap = new Map<string, string>();
+const revokedSessionTokens = new Set<string>();
+
+function getSessionSigningSecret(): string {
+  return (
+    process.env.ADMIN_SESSION_SECRET?.trim() ||
+    process.env.MONGODB_URI?.trim() ||
+    process.env.CRON_SECRET?.trim() ||
+    process.env.RAZORPAY_KEY_SECRET?.trim() ||
+    process.env.ADMIN_PASSWORD?.trim() ||
+    "templepuja-admin-session-secret-v1"
+  );
+}
+
+function signSessionPayload(nonceHex: string, expBase36: string): string {
+  return createHmac("sha256", getSessionSigningSecret())
+    .update(`${nonceHex}.${expBase36}`)
+    .digest("hex");
+}
+
+function createSignedToken(expiresAt: number): string {
+  const nonceHex = randomBytes(16).toString("hex");
+  const expBase36 = expiresAt.toString(36);
+  const sigHex = signSessionPayload(nonceHex, expBase36);
+  return `tok_${nonceHex}.${expBase36}.${sigHex}`;
+}
+
+export function verifySignedSessionToken(token: string): number | null {
+  if (!token.startsWith("tok_")) return null;
+  const body = token.slice(4);
+  const parts = body.split(".");
+  if (parts.length !== 3) return null;
+  const [nonceHex, expBase36, sigHex] = parts;
+  if (!nonceHex || !expBase36 || !sigHex) return null;
+
+  const expectedHex = signSessionPayload(nonceHex, expBase36);
+  const sigBuf = Buffer.from(sigHex, "utf8");
+  const expectedBuf = Buffer.from(expectedHex, "utf8");
+  if (sigBuf.length !== expectedBuf.length || !timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+
+  const expiresAt = Number.parseInt(expBase36, 36);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    return null;
+  }
+  return expiresAt;
+}
 
 export async function createSessionToken(adminEmail?: string): Promise<string> {
-  const token = "tok_" + randomBytes(24).toString("hex");
-  const sessions = await withFallback((s) => s.getSessions());
-  sessions[token] = Date.now() + SESSION_TTL_MS;
-  await withFallback((s) => s.saveSessions(sessions));
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  const token = createSignedToken(expiresAt);
+
+  await withFallback(async (s) => {
+    if (s.saveSession) {
+      await s.saveSession(token, expiresAt);
+      return;
+    }
+    const sessions = await s.getSessions();
+    sessions[token] = expiresAt;
+    await s.saveSessions(sessions);
+  });
+
+  // Mirror to durable local JSON backup when running with MongoDB so a brief Atlas blip
+  // or circuit-breaker fallback never unexpectedly invalidates a live admin session.
+  if (process.env.TTP_STORE !== "memory" && process.env.MONGODB_URI) {
+    try {
+      const localSessions = await jsonStore.getSessions();
+      localSessions[token] = expiresAt;
+      await jsonStore.saveSessions(localSessions);
+    } catch {
+      // Best-effort local mirror
+    }
+  }
+
   if (adminEmail) {
     sessionEmailMap.set(token, adminEmail.trim().toLowerCase());
   }
@@ -520,23 +590,75 @@ export async function getAdminEmailFromToken(
 export async function isValidSessionToken(
   token: string | null | undefined
 ): Promise<boolean> {
-  if (!token) return false;
-  const sessions = await withFallback((s) => s.getSessions());
-  const expiresAt = sessions[token];
-  if (!expiresAt) return false;
-  if (expiresAt < Date.now()) {
-    delete sessions[token];
-    await withFallback((s) => s.saveSessions(sessions));
+  if (!token || revokedSessionTokens.has(token)) return false;
+
+  let expiresAt = await withFallback(async (s) => {
+    if (s.getSessionExpiry) {
+      return s.getSessionExpiry(token);
+    }
+    const sessions = await s.getSessions();
+    return token in sessions ? sessions[token] : null;
+  });
+
+  // 0 explicitly marks a token revoked by logout across workers
+  if (expiresAt === 0) {
+    revokedSessionTokens.add(token);
     return false;
   }
-  return true;
+
+  // If primary MongoDB didn't have it (e.g. Atlas blip), check local JSON mirror
+  if (expiresAt === null && process.env.TTP_STORE !== "memory" && process.env.MONGODB_URI) {
+    try {
+      const localSessions = await jsonStore.getSessions();
+      if (token in localSessions) {
+        expiresAt = localSessions[token];
+      }
+    } catch {
+      // Ignore fallback read failure
+    }
+  }
+
+  if (expiresAt === 0) {
+    revokedSessionTokens.add(token);
+    return false;
+  }
+
+  if (typeof expiresAt === "number" && expiresAt > 0) {
+    if (expiresAt < Date.now()) {
+      await invalidateSessionToken(token);
+      return false;
+    }
+    return true;
+  }
+
+  // Multi-worker / serverless fallback: verify HMAC signature + embedded expiry
+  // so Hostinger worker restarts or unshared local stores do not log out admins.
+  const signedExpiry = verifySignedSessionToken(token);
+  return signedExpiry !== null && signedExpiry > Date.now();
 }
 
 export async function invalidateSessionToken(token: string): Promise<void> {
-  const sessions = await withFallback((s) => s.getSessions());
-  delete sessions[token];
+  revokedSessionTokens.add(token);
   sessionEmailMap.delete(token);
-  await withFallback((s) => s.saveSessions(sessions));
+  await withFallback(async (s) => {
+    if (s.saveSession) {
+      await s.saveSession(token, 0);
+      return;
+    }
+    const sessions = await s.getSessions();
+    sessions[token] = 0;
+    await s.saveSessions(sessions);
+  });
+
+  if (process.env.TTP_STORE !== "memory" && process.env.MONGODB_URI) {
+    try {
+      const localSessions = await jsonStore.getSessions();
+      localSessions[token] = 0;
+      await jsonStore.saveSessions(localSessions);
+    } catch {
+      // Best-effort cleanup
+    }
+  }
 }
 
 // ===================== DEVOTEES & BOOKINGS =====================
@@ -811,31 +933,38 @@ export async function updateOwnDevoteeProfile(
     user.city = updates.city.trim().slice(0, 80);
   }
   if (typeof updates.photoUrl === "string") {
-    const validatedPhoto = validateOwnPhotoUrl(updates.photoUrl);
-    if (!validatedPhoto.ok) {
-      return { ok: false, error: validatedPhoto.error, status: 400 };
+    const nextPhotoTrimmed = updates.photoUrl.trim();
+    const existingPhotoTrimmed = (user.photoUrl || "").trim();
+    if (nextPhotoTrimmed !== existingPhotoTrimmed) {
+      const validatedPhoto = validateOwnPhotoUrl(updates.photoUrl);
+      if (!validatedPhoto.ok) {
+        return { ok: false, error: validatedPhoto.error, status: 400 };
+      }
+      user.photoUrl = validatedPhoto.value || undefined;
     }
-    user.photoUrl = validatedPhoto.value || undefined;
   }
   if (typeof updates.phone === "string" && updates.phone.trim()) {
-    const cleanPhone = normalizeOptionalIndianPhone(updates.phone);
-    if (!cleanPhone) {
-      return {
-        ok: false,
-        error: "Please enter a valid 10-digit Indian mobile number.",
-        status: 400,
-      };
-    }
-    if (cleanPhone !== user.phone) {
-      const existing = await findUserByPhone(cleanPhone);
-      if (existing && existing.id !== user.id) {
+    const rawTrimmedPhone = updates.phone.trim();
+    if (rawTrimmedPhone !== (user.phone || "").trim()) {
+      const cleanPhone = normalizeOptionalIndianPhone(rawTrimmedPhone);
+      if (!cleanPhone) {
         return {
           ok: false,
-          error: "This mobile number is already linked to another devotee account.",
-          status: 409,
+          error: "Please enter a valid 10-digit Indian mobile number.",
+          status: 400,
         };
       }
-      user.phone = cleanPhone;
+      if (cleanPhone !== user.phone) {
+        const existing = await findUserByPhone(cleanPhone);
+        if (existing && existing.id !== user.id) {
+          return {
+            ok: false,
+            error: "This mobile number is already linked to another devotee account.",
+            status: 409,
+          };
+        }
+        user.phone = cleanPhone;
+      }
     }
   }
 

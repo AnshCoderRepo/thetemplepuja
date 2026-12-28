@@ -203,7 +203,6 @@ export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const { isOpen: isBookingModalOpen } = useBookingModal();
 
   // Synchronize initial greeting when locale changes if user hasn't chatted yet
@@ -234,7 +233,7 @@ export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
 
     const handleOpenAiGuide = () => {
       window.dispatchEvent(new CustomEvent("close-chat-widget"));
-      setOpen(true);
+      setOpen((prev) => !prev);
     };
     const handleOpenChatWidget = () => {
       setOpen(false);
@@ -261,12 +260,10 @@ export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
 
     const handleClickOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (
-        panelRef.current &&
-        !panelRef.current.contains(target) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(target)
-      ) {
+      if (target instanceof Element && target.closest("[data-ai-guide-trigger]")) {
+        return;
+      }
+      if (panelRef.current && !panelRef.current.contains(target)) {
         setOpen(false);
       }
     };
@@ -291,17 +288,6 @@ export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
       window.removeEventListener("close-ai-guide", handleCloseEvent);
     };
   }, [open]);
-
-  const toggleOpen = () => {
-    setOpen((prev) => {
-      const next = !prev;
-      if (next) {
-        window.dispatchEvent(new CustomEvent("close-mobile-menu"));
-        window.dispatchEvent(new CustomEvent("close-chat-widget"));
-      }
-      return next;
-    });
-  };
 
   const handleSend = async (textToSend?: string) => {
     const text = (textToSend || input).trim();
@@ -372,34 +358,7 @@ export default function AIGuide({ hasStickyBottomBar = false }: AIGuideProps) {
 
   return (
     <div className="relative flex items-center select-none shrink-0 pointer-events-auto">
-      {/* ─── Floating Bottom-Right AI Launcher Button ─── */}
-      <button
-        ref={buttonRef}
-        id="floating-ai-guide-btn"
-        type="button"
-        onClick={toggleOpen}
-        aria-expanded={open}
-        aria-label="Ask Pandit AI Guide"
-        title="Ask Pandit AI Guide"
-        className="group relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full border-2 border-white/40 bg-gradient-to-tr from-saffron-600 via-amber-500 to-saffron-500 text-white shadow-xl shadow-saffron-500/35 transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-saffron-500/45 focus:outline-none focus-visible:ring-4 focus-visible:ring-saffron-400 active:scale-95 shrink-0 cursor-pointer touch-manipulation"
-      >
-        {/* Subtle pulsating glow */}
-        <span className="absolute -inset-0.5 -z-10 rounded-full bg-gradient-to-r from-saffron-400 to-amber-300 opacity-60 blur-xs transition-opacity duration-300 group-hover:opacity-100 animate-pulse" />
-
-        {/* Active online green status indicator */}
-        <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-white" />
-        </span>
-
-        {open ? (
-          <X className="h-5 w-5 sm:h-6 sm:w-6 text-white transition-transform" />
-        ) : (
-          <span className="text-xl sm:text-2xl drop-shadow-xs select-none">🪔</span>
-        )}
-      </button>
-
-      {/* ─── Responsive Chat Modal / Drawer (Anchored Bottom-Right near WhatsApp) ─── */}
+      {/* ─── Responsive Chat Modal / Drawer (Triggered from Navbar / Sidebar AI icon) ─── */}
       {open && (
         <div
           ref={panelRef}

@@ -35,8 +35,8 @@ export const DEFAULT_CHATBOT_SETTINGS: ChatbotSettings = {
   welcomeMessage:
     "🙏 Namaste! I am your Pandit AI Spiritual Guide. How may I assist you today with Vedic poojas, temple sevas, or booking details?",
   fallbackMessage:
-    "🪔 For personalized guidance or specific queries not covered here, please connect directly with our temple coordinators on WhatsApp.",
-  supportPhone: "",
+    "🪔 For personalized guidance or specific queries not covered here, please connect directly with our temple coordinators on WhatsApp (+91 87653 01563).",
+  supportPhone: "+91 87653 01563",
   systemInstructions: `You are Pandit AI, a knowledgeable, reverent, and polite spiritual guide for "templepujasewa" (thetemplepuja.com).
 Your mission is to answer devotee questions about Vedic poojas, sacred temples, puja packages, dakshina/pricing, chadhava add-ons, booking procedures, payment receipts, and upcoming Hindu festivals.
 

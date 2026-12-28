@@ -4,9 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
+import { useModalBackHandler } from "@/hooks";
 import type { UserProfile } from "@/lib/storage";
 
 export interface LoginModalOptions {
@@ -20,7 +24,7 @@ interface LoginModalContextValue {
   open: boolean;
   options: LoginModalOptions;
   openLoginModal: (opts?: LoginModalOptions) => void;
-  closeLoginModal: () => void;
+  closeLoginModal: (afterClose?: () => void) => void;
 }
 
 const LoginModalContext = createContext<LoginModalContextValue>({
@@ -31,6 +35,8 @@ const LoginModalContext = createContext<LoginModalContextValue>({
 });
 
 export function LoginModalProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const prevPathnameRef = useRef(pathname);
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<LoginModalOptions>({});
 
@@ -39,10 +45,25 @@ export function LoginModalProvider({ children }: { children: ReactNode }) {
     setOpen(true);
   }, []);
 
-  const closeLoginModal = useCallback(() => {
+  const hideLoginState = useCallback(() => {
     setOpen(false);
     setOptions({});
   }, []);
+
+  const { closeWithHistory: closeLoginModal } = useModalBackHandler(
+    open,
+    hideLoginState,
+    "login"
+  );
+
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      if (open) {
+        hideLoginState();
+      }
+    }
+  }, [pathname, open, hideLoginState]);
 
   return (
     <LoginModalContext.Provider

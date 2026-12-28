@@ -4,6 +4,7 @@ import { createContext, useContext, useState, useEffect, useCallback } from "rea
 import {
   translations,
   DEFAULT_LOCALE,
+  parseValidLocale,
   type Locale,
   type TranslationKey,
 } from "@/lib/i18n";
@@ -19,14 +20,22 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 const LOCALE_KEY = "ttp_locale";
 const USER_SELECTED_KEY = "ttp_locale_user_selected";
 
+function persistLocaleCookie(loc: Locale) {
+  try {
+    document.cookie = `ttp_locale_user_selected=true;path=/;max-age=31536000;SameSite=Lax`;
+    document.cookie = `${LOCALE_KEY}=${loc};path=/;max-age=31536000;SameSite=Lax`;
+  } catch {
+    // ignore
+  }
+}
+
 function getStoredLocale(): Locale | null {
   if (typeof window === "undefined") return null;
   try {
     const isUserSelected = localStorage.getItem(USER_SELECTED_KEY) === "true";
-    const saved = localStorage.getItem(LOCALE_KEY);
-    // If the user explicitly picked a language, honor their choice
-    if (isUserSelected && (saved === "en" || saved === "hi" || saved === "te" || saved === "ta")) {
-      return saved as Locale;
+    const saved = parseValidLocale(localStorage.getItem(LOCALE_KEY));
+    if (isUserSelected && saved) {
+      return saved;
     }
   } catch {
     // ignore
@@ -34,46 +43,51 @@ function getStoredLocale(): Locale | null {
   try {
     const cookieSelected = document.cookie.includes("ttp_locale_user_selected=true");
     const match = document.cookie.match(/(?:^|;\s*)ttp_locale=([^;]+)/);
-    if (
-      cookieSelected &&
-      match &&
-      (match[1] === "en" || match[1] === "hi" || match[1] === "te" || match[1] === "ta")
-    ) {
-      return match[1] as Locale;
+    const cookieLoc = parseValidLocale(match?.[1]);
+    if (cookieSelected && cookieLoc) {
+      return cookieLoc;
     }
   } catch {
     // ignore
   }
-  // Default to Hindi for all new/unspecified sessions
   return null;
 }
 
-export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
+export function I18nProvider({
+  children,
+  initialLocale,
+}: {
+  children: React.ReactNode;
+  initialLocale?: Locale;
+}) {
+  const [locale, setLocaleState] = useState<Locale>(
+    () => initialLocale ?? DEFAULT_LOCALE
+  );
 
-  // Load saved locale from localStorage or cookie on mount
+  // Sync any localStorage-only selection into cookie & state on mount
   useEffect(() => {
     const saved = getStoredLocale();
     if (saved) {
       setLocaleState(saved);
+      persistLocaleCookie(saved);
       document.documentElement.lang = saved;
+    } else if (initialLocale) {
+      setLocaleState(initialLocale);
+      document.documentElement.lang = initialLocale;
     } else {
       document.documentElement.lang = DEFAULT_LOCALE;
     }
-  }, []);
+  }, [initialLocale]);
 
   // Listen for storage changes across tabs
   useEffect(() => {
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === LOCALE_KEY && e.newValue) {
-        if (
-          e.newValue === "en" ||
-          e.newValue === "hi" ||
-          e.newValue === "te" ||
-          e.newValue === "ta"
-        ) {
-          setLocaleState(e.newValue as Locale);
-          document.documentElement.lang = e.newValue;
+      if (e.key === LOCALE_KEY) {
+        const next = parseValidLocale(e.newValue);
+        if (next) {
+          setLocaleState(next);
+          persistLocaleCookie(next);
+          document.documentElement.lang = next;
         }
       }
     };
@@ -89,13 +103,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    try {
-      document.cookie = `ttp_locale_user_selected=true;path=/;max-age=31536000;SameSite=Lax`;
-      document.cookie = `${LOCALE_KEY}=${newLocale};path=/;max-age=31536000;SameSite=Lax`;
-    } catch {
-      // ignore
-    }
-    // Set html lang attribute for accessibility
+    persistLocaleCookie(newLocale);
     if (typeof document !== "undefined") {
       document.documentElement.lang = newLocale;
     }

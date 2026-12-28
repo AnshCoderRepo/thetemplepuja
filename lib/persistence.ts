@@ -94,6 +94,10 @@ export interface PersistenceStore {
   /** token -> expiry timestamp */
   getSessions(): Promise<Record<string, number>>;
   saveSessions(sessions: Record<string, number>): Promise<void>;
+  /** Atomic per-token session operations (prevents deleteMany/insertMany races) */
+  getSessionExpiry?(token: string): Promise<number | null>;
+  saveSession?(token: string, expiresAt: number): Promise<void>;
+  deleteSession?(token: string): Promise<void>;
   /** Devotee profiles + bookings — one document/entry per devotee. */
   getUsers(): Promise<UserProfile[]>;
   findUserByPhone(phone: string): Promise<UserProfile | undefined>;

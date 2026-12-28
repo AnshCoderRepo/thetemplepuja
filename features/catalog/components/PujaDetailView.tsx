@@ -8,11 +8,7 @@ import { trackViewContent } from "@/lib/meta-pixel";
 import { trackPujaView } from "@/lib/gtag";
 import PujaHero from "./PujaHero";
 import PujaPackages from "./PujaPackages";
-import PujaSignificance from "./PujaSignificance";
-import PujaVidhiAndSamagri from "./PujaVidhiAndSamagri";
-import PujaBookingSteps from "./PujaBookingSteps";
 import PujaTempleCard from "./PujaTempleCard";
-import PujaFaqSection from "./PujaFaqSection";
 import PujaReviews from "./PujaReviews";
 import PujaRelatedContent from "./PujaRelatedContent";
 import PujaStickyBookingBar from "./PujaStickyBookingBar";
@@ -59,25 +55,13 @@ export default function PujaDetailView({
         {/* 2. Multi-tier Packages & Transparent Pricing (Single Package Section) */}
         <PujaPackages pooja={pooja} pujaTitle={pooja.title} />
 
-        {/* 3. Spiritual Significance & Divine Benefits */}
-        <PujaSignificance content={content} pujaTitle={pooja.title} />
-
-        {/* 4. Step-by-Step Vidhi & Required Sacred Samagri */}
-        <PujaVidhiAndSamagri content={content} pujaTitle={pooja.title} />
-
-        {/* 5. 4-Step Online Booking Roadmap */}
-        <PujaBookingSteps />
-
-        {/* 6. Associated Temple or Doorstep Purohit Guarantee */}
+        {/* 3. Associated Temple or Doorstep Purohit Guarantee */}
         <PujaTempleCard pooja={pooja} temple={temple} />
 
-        {/* 7. Devotee Testimonials & Genuine Reviews */}
+        {/* 4. Devotee Testimonials & Genuine Reviews */}
         <PujaReviews reviews={content.reviews} pujaTitle={pooja.title} />
 
-        {/* 8. Frequently Asked Questions (FAQ) */}
-        <PujaFaqSection faqs={content.faqs} pujaTitle={pooja.title} />
-
-        {/* 9. Contextual Internal Linking (Pujas, Temples, Blogs) */}
+        {/* 5. Contextual Internal Linking (Pujas, Temples, Blogs) */}
         <PujaRelatedContent
           relatedPujas={relatedPujas}
           relatedTemples={relatedTemples}

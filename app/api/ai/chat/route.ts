@@ -493,7 +493,7 @@ OFFICIAL TRAINED BUSINESS KNOWLEDGE & FAQS:
 ${businessKnowledgePrompt}
 
 WhatsApp Channel: ${platformSettings.whatsappChannelUrl || "Available on website"}
-Customer Support: ${settings.supportPhone && !settings.supportPhone.includes("9621014155") ? `WhatsApp link or call ${settings.supportPhone}` : `WhatsApp link or email ${SITE_CONFIG.contact.email}`}
+Customer Support: ${settings.supportPhone && !settings.supportPhone.includes("9621014155") ? `WhatsApp/Call ${settings.supportPhone}` : `WhatsApp/Call ${SITE_CONFIG.contact.phoneDisplay}`} or email ${SITE_CONFIG.contact.email}
 
 LANGUAGE REQUIREMENT:
 - The devotee is speaking/browsing in ${langNames[devoteeLang] || "English"}.

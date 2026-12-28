@@ -72,12 +72,6 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
           <Sparkles className="h-3.5 w-3.5 text-saffron-600" />
           Transparent Pricing & Seva Tiers
         </span>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          Choose Your {pujaTitle} Seva Package
-        </h2>
-        <p className="text-xs sm:text-sm text-ink-soft">
-          All packages include verified Vedic Brahmins, pure A2 ghee samagri, and sanctified prasad delivery.
-        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">

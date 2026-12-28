@@ -209,9 +209,26 @@ describe("Comprehensive Site & Feature Edge Cases", () => {
         "features/catalog/components/PujaDetailView.tsx"
       );
       expect(detailView).toContain("<PujaPackages");
-      expect(
-        readSource("features/catalog/components/PujaHero.tsx")
-      ).not.toContain("resolvePujaPackages");
+      const pujaHero = readSource("features/catalog/components/PujaHero.tsx");
+      expect(pujaHero).not.toContain("resolvePujaPackages");
+      expect(pujaHero).not.toContain("Starting Seva Dakshina");
+      expect(pujaHero).not.toContain("View Packages");
+
+      const pujaSig = readSource("features/catalog/components/PujaSignificance.tsx");
+      expect(pujaSig).not.toContain("Vedic Scriptures & Puranic Origins");
+      expect(pujaSig).toContain("Key Spiritual & Material Benefits");
+      expect(detailView).not.toContain("<PujaFaqSection");
+      expect(detailView).not.toContain("PujaFaqSection");
+      expect(detailView).not.toContain("<PujaVidhiAndSamagri");
+      expect(detailView).not.toContain("<PujaBookingSteps");
+
+      const homePage = readSource("app/page.tsx");
+      expect(homePage).toContain("<PujaVidhiAndSamagri");
+      expect(homePage).toContain("<PujaBookingSteps");
+
+      const templeDetail = readSource("app/temples/[slug]/TempleDetailClient.tsx");
+      expect(templeDetail).not.toContain("Sanctum Seva Guarantee");
+      expect(templeDetail).not.toContain("Frequently Asked Questions About");
 
       const packagesCmp = readSource(
         "features/catalog/components/PujaPackages.tsx"

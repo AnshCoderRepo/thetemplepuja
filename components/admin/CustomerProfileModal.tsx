@@ -241,7 +241,7 @@ export default function CustomerProfileModal({
       setEditError("Devotee full name is required.");
       return;
     }
-    if (!editPhone.trim()) {
+    if (!editPhone.trim() && user.phone) {
       setEditError("Mobile number is required.");
       return;
     }
@@ -251,7 +251,7 @@ export default function CustomerProfileModal({
       user.id,
       {
         name: editName.trim(),
-        phone: editPhone.trim(),
+        ...(editPhone.trim() ? { phone: editPhone.trim() } : {}),
         email: editEmail.trim(),
         gotra: editGotra.trim(),
         city: editCity.trim(),
@@ -743,11 +743,10 @@ export default function CustomerProfileModal({
                           key={preset}
                           type="button"
                           onClick={() => setWalletAmount(String(preset))}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
-                            walletAmount === String(preset)
-                              ? "border-saffron-600 bg-saffron-600 text-white"
-                              : "border-saffron-200 bg-saffron-50/70 text-saffron-900 hover:bg-saffron-100"
-                          }`}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${walletAmount === String(preset)
+                            ? "border-saffron-600 bg-saffron-600 text-white"
+                            : "border-saffron-200 bg-saffron-50/70 text-saffron-900 hover:bg-saffron-100"
+                            }`}
                         >
                           +{formatINR(preset)}
                         </button>
