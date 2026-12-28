@@ -152,7 +152,7 @@ describe("AI Chatbot Knowledge & Persona System", () => {
     });
   });
 
-  it("renders Pandit AI Guide in the bottom-right dock near WhatsApp instead of Navbar", () => {
+  it("removes floating bottom-right WhatsApp Help and AI buttons while keeping Navbar/Sidebar icon triggers and AIGuide drawer", () => {
     const root = process.cwd();
     const navbar = fs.readFileSync(
       path.join(root, "components/layout/Navbar/Navbar.tsx"),
@@ -167,10 +167,10 @@ describe("AI Chatbot Knowledge & Persona System", () => {
       "utf-8"
     );
 
-    expect(navbar).not.toContain("<AIGuide");
+    expect(navbar).toContain('new CustomEvent("open-ai-guide")');
     expect(floatingWhatsapp).toContain("<AIGuide");
-    expect(floatingWhatsapp).toContain("floating-support-btn");
-    expect(aiGuide).toContain("floating-ai-guide-btn");
+    expect(floatingWhatsapp).not.toContain("floating-support-btn");
+    expect(aiGuide).not.toContain("floating-ai-guide-btn");
     expect(aiGuide).toContain("origin-bottom-right");
   });
 });

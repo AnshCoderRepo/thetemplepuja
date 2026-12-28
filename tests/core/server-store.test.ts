@@ -168,4 +168,38 @@ describe("session tokens", () => {
     expect(await store.isValidSessionToken("tok_nope")).toBe(false);
     expect(await store.isValidSessionToken("")).toBe(false);
   });
+
+  it("keeps existing active session tokens valid when concurrent logins or invalidations occur", async () => {
+    const [tok1, tok2, tok3] = await Promise.all([
+      store.createSessionToken("a@templepuja.com"),
+      store.createSessionToken("b@templepuja.com"),
+      store.createSessionToken("c@templepuja.com"),
+    ]);
+
+    expect(await store.isValidSessionToken(tok1)).toBe(true);
+    expect(await store.isValidSessionToken(tok2)).toBe(true);
+    expect(await store.isValidSessionToken(tok3)).toBe(true);
+
+    await store.invalidateSessionToken(tok2);
+    expect(await store.isValidSessionToken(tok1)).toBe(true);
+    expect(await store.isValidSessionToken(tok2)).toBe(false);
+    expect(await store.isValidSessionToken(tok3)).toBe(true);
+  });
+
+  it("verifies signed tokens across simulated multi-worker memory resets unless explicitly revoked", async () => {
+    const tok = await store.createSessionToken("admin@thetemplepuja.com");
+    expect(tok.startsWith("tok_")).toBe(true);
+
+    // Simulate another worker / container with empty local session map
+    vi.resetModules();
+    process.env.TTP_STORE = "memory";
+    const freshWorkerStore = await import("@/lib/server-store");
+
+    expect(await freshWorkerStore.isValidSessionToken(tok)).toBe(true);
+    expect(await freshWorkerStore.isValidSessionToken(`${tok}tampered`)).toBe(false);
+
+    // Revoking on logout still invalidates the token immediately
+    await freshWorkerStore.invalidateSessionToken(tok);
+    expect(await freshWorkerStore.isValidSessionToken(tok)).toBe(false);
+  });
 });

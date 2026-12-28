@@ -65,7 +65,7 @@ export default function BookingModal() {
     >
       {/* Backdrop */}
       <div
-        onClick={closeBooking}
+        onClick={() => closeBooking()}
         className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity"
       />
 
@@ -99,7 +99,7 @@ export default function BookingModal() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
-              onClick={closeBooking}
+              onClick={() => closeBooking()}
               className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-saffron-200/80 bg-white text-ink transition-colors hover:bg-saffron-50 hover:text-saffron-800 active:scale-95 cursor-pointer touch-manipulation"
               aria-label="Close booking modal"
             >

@@ -9,6 +9,8 @@ export { default as UpcomingEvents } from "./components/UpcomingEvents";
 export { default as SankalpHelpBanner } from "./components/SankalpHelpBanner";
 export { default as FeaturedDemoBanner } from "./components/FeaturedDemoBanner";
 export { default as PujaDetailView } from "./components/PujaDetailView";
+export { default as PujaVidhiAndSamagri } from "./components/PujaVidhiAndSamagri";
+export { default as PujaBookingSteps } from "./components/PujaBookingSteps";
 export { default as SradhaArpanSection } from "./components/SradhaArpanSection";
 export { default as SradhaArpanCard } from "./components/SradhaArpanCard";
 export { default as SradhaArpanDetailView } from "./components/SradhaArpanDetailView";

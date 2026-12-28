@@ -82,12 +82,48 @@ export interface SradhaArpanConfig {
   subtitle?: string;
 }
 
+export type PageCreativeTarget = "puja" | "temples" | "blog";
+
+export interface PageCreativeBanner {
+  id: string;
+  page: PageCreativeTarget;
+  imageUrl?: string;
+  displayMode?: "artwork_card" | "full_banner";
+  themeGradient?: string;
+  badge?: string;
+  hindiBadge?: string;
+  teluguBadge?: string;
+  tamilBadge?: string;
+  title?: string;
+  hindiTitle?: string;
+  teluguTitle?: string;
+  tamilTitle?: string;
+  subtitle?: string;
+  hindiSubtitle?: string;
+  teluguSubtitle?: string;
+  tamilSubtitle?: string;
+  ctaText?: string;
+  hindiCtaText?: string;
+  teluguCtaText?: string;
+  tamilCtaText?: string;
+  ctaLink?: string;
+  active?: boolean;
+  createdAt?: string;
+}
+
+export interface PageCreativesConfig {
+  puja?: PageCreativeBanner[];
+  temples?: PageCreativeBanner[];
+  blog?: PageCreativeBanner[];
+}
+
 export interface SiteContent {
   announcementStrip?: AnnouncementStripConfig;
   hero?: HeroContentConfig;
   vedicAssurances?: VedicAssurancesConfig;
   footer?: FooterContentConfig;
   sradhaArpan?: SradhaArpanConfig;
+  pageCreatives?: PageCreativesConfig;
 }
 
 export const DEFAULT_VEDIC_ASSURANCES: VedicAssuranceItem[] = [
@@ -200,9 +236,14 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   footer: {
     aboutText: "TemplePujaSewa is India's leading authentic Vedic puja booking platform connecting devotees worldwide with sacred temples and verified scholars.",
     tagline: "Connecting Devotees to Divine Blessings Worldwide",
-    phone: "",
+    phone: "+91 87653 01563",
     email: "infotemplepujasewa@gmail.com",
-    whatsappNumber: "",
+    whatsappNumber: "+91 87653 01563",
     address: "Kashi Sanctuary, Varanasi, Uttar Pradesh, India",
+  },
+  pageCreatives: {
+    puja: [],
+    temples: [],
+    blog: [],
   },
 };

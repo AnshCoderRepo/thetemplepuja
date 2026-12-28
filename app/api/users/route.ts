@@ -5,10 +5,15 @@ import {
   findUserByPhone,
 } from "@/lib/server-store";
 
+export const dynamic = "force-dynamic";
+
 function bearerToken(req: NextRequest): string | null {
   const header = req.headers.get("authorization");
-  if (!header) return null;
-  return header.replace(/^Bearer\s+/i, "").trim() || null;
+  if (header) {
+    const token = header.replace(/^Bearer\s+/i, "").trim();
+    if (token) return token;
+  }
+  return req.headers.get("x-admin-token")?.trim() || null;
 }
 
 export async function GET(req: NextRequest) {
@@ -28,8 +33,11 @@ export async function GET(req: NextRequest) {
   if (!(await isValidSessionToken(token))) {
     return NextResponse.json(
       { error: "Unauthorized — please sign in again." },
-      { status: 401 }
+      { status: 401, headers: { "Cache-Control": "private, no-store, must-revalidate" } }
     );
   }
-  return NextResponse.json({ users: await getAllUsers() });
+  return NextResponse.json(
+    { users: await getAllUsers() },
+    { headers: { "Cache-Control": "private, no-store, must-revalidate" } }
+  );
 }

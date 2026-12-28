@@ -26,7 +26,7 @@ interface BookingConfirmationProps {
   confirmed: ConfirmedBooking;
   basePrice: number;
   phone: string;
-  onClose?: () => void;
+  onClose?: (afterClose?: () => void) => void;
   isModal?: boolean;
 }
 
@@ -77,19 +77,30 @@ export default function BookingConfirmation({
     ? `/booking/${encodeURIComponent(confirmed.id)}?phone=${encodeURIComponent(cleanPhone)}`
     : `/booking/${encodeURIComponent(confirmed.id)}`;
 
+  const navigateWithClose = useCallback(
+    (targetHref: string) => {
+      if (isModal && onClose) {
+        onClose(() => router.push(targetHref));
+        return;
+      }
+      onClose?.();
+      router.push(targetHref);
+    },
+    [isModal, onClose, router]
+  );
+
   const handleGoHome = useCallback(() => {
-    if (onClose) {
-      onClose();
-    }
-    router.push("/");
-  }, [onClose, router]);
+    navigateWithClose("/");
+  }, [navigateWithClose]);
 
   const handleGoToReceipt = useCallback(() => {
-    if (onClose) {
-      onClose();
+    if (isModal && onClose) {
+      onClose(() => router.push(receiptHref));
+      return;
     }
+    onClose?.();
     router.push(receiptHref);
-  }, [onClose, router, receiptHref]);
+  }, [isModal, onClose, router, receiptHref]);
 
   // Auto-open the Official Receipt page after 5 seconds unless paused
   useEffect(() => {
@@ -261,8 +272,13 @@ export default function BookingConfirmation({
         <div className="relative mt-3 flex flex-wrap items-center justify-center gap-2">
           <Link
             href={receiptHref}
-            onClick={() => {
+            onClick={(e) => {
               setIsRedirectPaused(true);
+              if (isModal && onClose) {
+                e.preventDefault();
+                navigateWithClose(receiptHref);
+                return;
+              }
               onClose?.();
             }}
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 sm:px-5 sm:py-2 text-[11px] sm:text-xs font-bold text-emerald-700 whitespace-nowrap shadow-md transition-all hover:bg-emerald-50 active:scale-95"
@@ -298,8 +314,16 @@ export default function BookingConfirmation({
                   ? `/profile?phone=${encodeURIComponent(phone.trim())}&tab=wallet`
                   : "/profile?tab=wallet"
               }
-              onClick={() => {
+              onClick={(e) => {
                 setIsRedirectPaused(true);
+                const walletHref = phone
+                  ? `/profile?phone=${encodeURIComponent(phone.trim())}&tab=wallet`
+                  : "/profile?tab=wallet";
+                if (isModal && onClose) {
+                  e.preventDefault();
+                  navigateWithClose(walletHref);
+                  return;
+                }
                 onClose?.();
               }}
               className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-[11px] sm:text-xs font-bold text-white whitespace-nowrap shadow-xs transition-colors shrink-0"
@@ -514,8 +538,13 @@ export default function BookingConfirmation({
         <div className="flex flex-col gap-2.5 sm:flex-row pt-1">
           <Link
             href={receiptHref}
-            onClick={() => {
+            onClick={(e) => {
               setIsRedirectPaused(true);
+              if (isModal && onClose) {
+                e.preventDefault();
+                navigateWithClose(receiptHref);
+                return;
+              }
               onClose?.();
             }}
             className="btn-primary !flex-1 text-center justify-center py-2.5 text-xs sm:text-sm"
@@ -525,8 +554,14 @@ export default function BookingConfirmation({
           </Link>
           <Link
             href={`/profile?phone=${encodeURIComponent(phone.trim())}`}
-            onClick={() => {
+            onClick={(e) => {
               setIsRedirectPaused(true);
+              const profHref = `/profile?phone=${encodeURIComponent(phone.trim())}`;
+              if (isModal && onClose) {
+                e.preventDefault();
+                navigateWithClose(profHref);
+                return;
+              }
               onClose?.();
             }}
             className="btn-outline !flex-1 text-center justify-center py-2.5 text-xs sm:text-sm"

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSessionToken, verifyAdminLogin } from "@/lib/server-store";
 import { loginRateLimiter } from "@/lib/rate-limit";
 
+export const dynamic = "force-dynamic";
+
 function clientIp(req: NextRequest): string {
   const fwd = req.headers.get("x-forwarded-for");
   if (fwd) return fwd.split(",")[0]!.trim();
@@ -48,5 +50,8 @@ export async function POST(req: NextRequest) {
   }
 
   loginRateLimiter.clear(key);
-  return NextResponse.json({ ok: true, token: await createSessionToken() });
+  return NextResponse.json(
+    { ok: true, token: await createSessionToken(email) },
+    { headers: { "Cache-Control": "private, no-store, must-revalidate" } }
+  );
 }

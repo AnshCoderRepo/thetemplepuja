@@ -19,7 +19,9 @@ import {
   X,
   Flame,
   ArrowRight,
+  ImageIcon,
 } from "lucide-react";
+import CmsPageCreativesEditor from "./CmsPageCreativesEditor";
 import { fetchCatalog, saveCatalogSection, resetCatalogSection } from "@/lib/api";
 import {
   DEFAULT_SITE_CONTENT,
@@ -44,7 +46,7 @@ import {
   Toggle,
 } from "./manager-ui";
 
-type CmsSubTab = "announcement" | "hero" | "assurances" | "footer";
+type CmsSubTab = "announcement" | "hero" | "creatives" | "assurances" | "footer";
 
 export default function CmsManager({
   token,
@@ -103,6 +105,10 @@ export default function CmsManager({
           footer: {
             ...DEFAULT_SITE_CONTENT.footer,
             ...c.siteContent.footer,
+          },
+          pageCreatives: {
+            ...DEFAULT_SITE_CONTENT.pageCreatives,
+            ...c.siteContent.pageCreatives,
           },
         });
       }
@@ -402,7 +408,7 @@ export default function CmsManager({
           teluguCtaText: updatedHero.teluguCtaText || res.te?.ctaText,
 
           tamilTitle: updatedHero.tamilTitle || res.ta?.title,
-          tamilTitleHighlight: updatedHero.tamilTitleHighlight || res.ta?.tamilTitleHighlight,
+          tamilTitleHighlight: updatedHero.tamilTitleHighlight || res.ta?.titleHighlight,
           tamilSubtitle: updatedHero.tamilSubtitle || res.ta?.subtitle,
           tamilBadgeText: updatedHero.tamilBadgeText || res.ta?.badgeText,
           tamilCtaText: updatedHero.tamilCtaText || res.ta?.ctaText,
@@ -650,6 +656,7 @@ export default function CmsManager({
         {[
           { id: "announcement", label: "Announcement Strip", icon: Megaphone },
           { id: "hero", label: "Hero & Featured Puja", icon: Sparkles },
+          { id: "creatives", label: "Page Header Creatives", icon: ImageIcon },
           { id: "assurances", label: "Vedic Assurances & Inclusions", icon: ShieldCheck },
           { id: "footer", label: "Footer & Contact", icon: Building },
         ].map((tab) => {
@@ -1185,6 +1192,21 @@ export default function CmsManager({
         </ManagerCard>
       )}
 
+      {/* ── 2b. Page Header Creatives (Puja, Temples, Blog) Tab ── */}
+      {activeTab === "creatives" && (
+        <CmsPageCreativesEditor
+          content={content}
+          poojas={poojas}
+          isSaving={isSaving}
+          onSave={handleSave}
+          onError={setError}
+          onNotify={(msg) => {
+            setNotification(msg);
+            setTimeout(() => setNotification(""), 3500);
+          }}
+        />
+      )}
+
       {/* ── 3. Vedic Assurances & Inclusions Tab ── */}
       {activeTab === "assurances" && (
         <ManagerCard>
@@ -1671,7 +1693,7 @@ export default function CmsManager({
                       footer: { ...content.footer, phone: e.target.value },
                     })
                   }
-                  placeholder="+91 98765 43210"
+                  placeholder="+91 87653 01563"
                 />
               </Field>
 
@@ -1699,7 +1721,7 @@ export default function CmsManager({
                       footer: { ...content.footer, whatsappNumber: e.target.value },
                     })
                   }
-                  placeholder="+91 98765 43210"
+                  placeholder="+91 87653 01563"
                 />
               </Field>
 

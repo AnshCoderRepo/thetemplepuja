@@ -5,8 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   Phone,
   Mail,
-  X,
-  MessageCircle,
 } from "lucide-react";
 import { SITE_CONFIG, getWhatsAppUrl } from "@/lib/config";
 import { trackContact } from "@/lib/meta-pixel";
@@ -201,50 +199,12 @@ export default function FloatingWhatsApp() {
         </div>
       </div>
 
-      {/* ─── Bottom-Right Floating Action Dock (Pandit AI + WhatsApp) ─── */}
-      <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
-        {showAiGuide && <AIGuide hasStickyBottomBar={hasStickyBottomBar} />}
-
-        {/* ─── Single Floating Main Trigger Icon ─── */}
-        <button
-          type="button"
-          id="floating-support-btn"
-          onClick={() =>
-            setIsOpen((prev) => {
-              const next = !prev;
-              if (next) {
-                window.dispatchEvent(new CustomEvent("close-ai-guide"));
-              }
-              return next;
-            })
-          }
-          aria-expanded={isOpen}
-          aria-label={isOpen ? "Close Support Menu" : "Contact Devotee Support"}
-          title={isOpen ? "Close Support" : "Devotee Support"}
-          className={`relative flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full text-white shadow-xl transition-all duration-300 focus:outline-none focus-visible:ring-4 active:scale-95 border-2 border-white/40 pointer-events-auto cursor-pointer touch-manipulation ${
-            isOpen
-              ? "bg-maroon-900 hover:bg-maroon-800 shadow-maroon-900/50 rotate-90"
-              : "bg-gradient-to-tr from-[#128C7E] via-[#25D366] to-[#128C7E] shadow-[#25D366]/40 hover:scale-105 hover:shadow-[#25D366]/60 focus-visible:ring-[#25D366]"
-          }`}
-        >
-          {/* Glowing pulse ring when collapsed */}
-          {!isOpen && (
-            <>
-              <span className="absolute inset-0 -z-10 animate-ping rounded-full bg-[#25D366]/20 duration-1000" />
-              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 border border-white" />
-              </span>
-            </>
-          )}
-
-          {isOpen ? (
-            <X className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
-          ) : (
-            <WhatsAppIcon className="h-6 w-6 sm:h-7 sm:w-7 transition-transform" />
-          )}
-        </button>
-      </div>
+      {/* ─── Bottom-Right Chat Panel Host (Triggered from Navbar / Sidebar icons) ─── */}
+      {showAiGuide && (
+        <div className="flex items-center gap-2.5 sm:gap-3 pointer-events-auto">
+          <AIGuide hasStickyBottomBar={hasStickyBottomBar} />
+        </div>
+      )}
     </div>
   );
 }

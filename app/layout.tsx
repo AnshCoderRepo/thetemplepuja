@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Noto_Sans_Devanagari, Poppins } from "next/font/google";
 import "./globals.css";
 
-import dynamic from "next/dynamic";
 import Script from "next/script";
+import { DEFAULT_LOCALE, parseValidLocale, type Locale } from "@/lib/i18n";
 
 const sans = Poppins({
   subsets: ["latin"],
@@ -70,12 +71,19 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const cookieStore = await cookies();
+  const cookieSelected =
+    cookieStore.get("ttp_locale_user_selected")?.value === "true";
+  const cookieLocale = parseValidLocale(cookieStore.get("ttp_locale")?.value);
+  const initialLocale: Locale =
+    cookieSelected && cookieLocale ? cookieLocale : DEFAULT_LOCALE;
+
   return (
     <html
-      lang="hi"
+      lang={initialLocale}
       suppressHydrationWarning
       className={`${sans.variable} ${devanagari.variable}`}
     >
@@ -117,7 +125,7 @@ export default function RootLayout({
         )}
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
-        <Providers>
+        <Providers initialLocale={initialLocale}>
           <MetaPixel />
           <GoogleAnalytics />
           <ErrorBoundary>

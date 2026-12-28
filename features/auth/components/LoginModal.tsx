@@ -36,7 +36,7 @@ export default function LoginModal() {
       <div className="relative w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-saffron-100 bg-white shadow-2xl">
         <button
           type="button"
-          onClick={closeLoginModal}
+          onClick={() => closeLoginModal()}
           aria-label="Close login popup"
           className="absolute right-4 top-4 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-cream text-ink-soft hover:bg-saffron-100 hover:text-ink transition-colors"
         >

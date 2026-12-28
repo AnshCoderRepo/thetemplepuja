@@ -131,7 +131,9 @@ export function fetchCatalog(): Promise<ResolvedCatalog> {
   if (!catalogCache) {
     catalogCache = (async () => {
       try {
-        const res = await fetch("/api/catalog");
+        const version = getCatalogVersion();
+        const url = version > 0 ? `/api/catalog?v=${version}` : "/api/catalog";
+        const res = await fetch(url, version > 0 ? { cache: "no-store" } : undefined);
         if (!res.ok) throw new Error("catalog request failed");
         const body = (await res.json()) as Partial<ResolvedCatalog>;
         if (
@@ -188,12 +190,20 @@ export async function refreshCatalog(): Promise<ResolvedCatalog> {
   return fetchCatalog();
 }
 
+function adminAuthHeaders(token?: string | null, includeJson = false): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJson) headers["Content-Type"] = "application/json";
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+    headers["X-Admin-Token"] = token;
+  }
+  return headers;
+}
+
 async function post(path: string, body: unknown, token?: string | null) {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(path, {
     method: "POST",
-    headers,
+    headers: adminAuthHeaders(token, true),
     body: JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -468,7 +478,7 @@ export async function fetchAllUsers(
 ): Promise<UserProfile[] | null> {
   try {
     const res = await fetch("/api/users", {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: adminAuthHeaders(token),
       cache: "no-store",
     });
     if (res.status === 401 || res.status === 403) return null;
@@ -1288,9 +1298,7 @@ export async function fetchAdminAddons(token: string): Promise<{
 }> {
   try {
     const res = await fetch("/api/admin/addons", {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: adminAuthHeaders(token),
       cache: "no-store",
     });
     if (res.status === 401) {
@@ -1318,10 +1326,7 @@ export async function saveAdminAddon(
   try {
     const res = await fetch("/api/admin/addons", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: adminAuthHeaders(token, true),
       body: JSON.stringify(addon),
     });
     if (res.status === 401) {
@@ -1344,9 +1349,7 @@ export async function deleteAdminAddon(
   try {
     const res = await fetch(`/api/admin/addons?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      headers: adminAuthHeaders(token),
     });
     if (res.status === 401) {
       return { ok: false, status: 401, error: "Unauthorized" };
@@ -1405,19 +1408,32 @@ export async function fetchPujaPackages(poojaSlug?: string): Promise<{
 
 export async function fetchAdminPackages(token: string): Promise<{
   ok: boolean;
+  status?: number;
   packages: any[];
   availablePoojas: { slug: string; name: string }[];
   error?: string;
 }> {
   try {
-    const res = await fetch(`/api/admin/packages?token=${encodeURIComponent(token)}`, {
+    const res = await fetch("/api/admin/packages", {
       cache: "no-store",
+      headers: adminAuthHeaders(token),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { ok: false, packages: [], availablePoojas: [], error: data.error || "Failed to fetch packages" };
+      return {
+        ok: false,
+        status: res.status,
+        packages: [],
+        availablePoojas: [],
+        error: data.error || "Failed to fetch packages",
+      };
     }
-    return { ok: true, packages: data.packages || [], availablePoojas: data.availablePoojas || [] };
+    return {
+      ok: true,
+      status: res.status,
+      packages: data.packages || [],
+      availablePoojas: data.availablePoojas || [],
+    };
   } catch (err) {
     return { ok: false, packages: [], availablePoojas: [], error: "Network error" };
   }
@@ -1426,18 +1442,22 @@ export async function fetchAdminPackages(token: string): Promise<{
 export async function saveAdminPackage(
   pkg: Record<string, unknown>,
   token: string
-): Promise<{ ok: boolean; package?: any; error?: string }> {
+): Promise<{ ok: boolean; status?: number; package?: any; error?: string }> {
   try {
-    const res = await fetch(`/api/admin/packages?token=${encodeURIComponent(token)}`, {
+    const res = await fetch("/api/admin/packages", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: adminAuthHeaders(token, true),
       body: JSON.stringify(pkg),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { ok: false, error: data.error || "Failed to save package" };
+      return {
+        ok: false,
+        status: res.status,
+        error: data.error || "Failed to save package",
+      };
     }
-    return { ok: true, package: data.package };
+    return { ok: true, status: res.status, package: data.package };
   } catch (err) {
     return { ok: false, error: "Network error saving package" };
   }
@@ -1446,16 +1466,21 @@ export async function saveAdminPackage(
 export async function deleteAdminPackage(
   id: string,
   token: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; status?: number; error?: string }> {
   try {
-    const res = await fetch(`/api/admin/packages?token=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}`, {
+    const res = await fetch(`/api/admin/packages?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
+      headers: adminAuthHeaders(token),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return { ok: false, error: data.error || "Failed to delete package" };
+      return {
+        ok: false,
+        status: res.status,
+        error: data.error || "Failed to delete package",
+      };
     }
-    return { ok: true };
+    return { ok: true, status: res.status };
   } catch (err) {
     return { ok: false, error: "Network error deleting package" };
   }

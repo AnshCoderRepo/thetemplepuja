@@ -247,4 +247,23 @@ describe("Global i18n & Translation System", () => {
     expect(sradhaCard).toContain("useI18n");
     expect(poojaFilters).toContain("useI18n");
   });
+
+  it("reads saved user locale cookie in RootLayout and initializes I18nProvider without Hindi SSR flash", () => {
+    const root = path.resolve(__dirname, "../..");
+    const layoutSrc = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf-8");
+    const providersSrc = fs.readFileSync(
+      path.join(root, "components/providers/Providers.tsx"),
+      "utf-8"
+    );
+    const i18nSrc = fs.readFileSync(
+      path.join(root, "components/providers/I18nProvider.tsx"),
+      "utf-8"
+    );
+
+    expect(layoutSrc).toContain("ttp_locale");
+    expect(layoutSrc).toContain("initialLocale");
+    expect(layoutSrc).toContain("<Providers initialLocale={initialLocale}>");
+    expect(providersSrc).toContain("<I18nProvider initialLocale={initialLocale}>");
+    expect(i18nSrc).toContain("initialLocale ?? DEFAULT_LOCALE");
+  });
 });

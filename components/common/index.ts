@@ -10,3 +10,4 @@ export { default as PoojaImageFallback } from "./PoojaImageFallback";
 export { default as PoojaImage } from "./PoojaImage";
 export { default as TempleImage } from "./TempleImage";
 export { default as BrandLogo } from "./BrandLogo";
+export { default as PageCreativeHeader } from "./PageCreativeHeader";

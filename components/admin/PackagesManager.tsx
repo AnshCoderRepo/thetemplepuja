@@ -96,12 +96,13 @@ export default function PackagesManager({
   const [activeLangTab, setActiveLangTab] = useState<"hi" | "te" | "ta">("hi");
 
   const loadPackages = useCallback(async () => {
+    if (!token) return;
     setLoading(true);
     setError(null);
     try {
       const res = await fetchAdminPackages(token);
       if (!res.ok) {
-        if (onAuthError) onAuthError();
+        if (res.status === 401 && onAuthError) onAuthError();
         setError(res.error || "Failed to load packages.");
         return;
       }
@@ -253,7 +254,7 @@ export default function PackagesManager({
     setSaving(false);
 
     if (!res.ok) {
-      if (onAuthError) onAuthError();
+      if (res.status === 401 && onAuthError) onAuthError();
       setError(res.error || "Failed to save package.");
       return;
     }
@@ -283,6 +284,10 @@ export default function PackagesManager({
         )
       );
       if (onRefresh) onRefresh();
+    } else if (res.status === 401 && onAuthError) {
+      onAuthError();
+    } else {
+      setError(res.error || "Failed to update package status.");
     }
   };
 
@@ -293,7 +298,7 @@ export default function PackagesManager({
     setDeleteConfirmId(null);
 
     if (!res.ok) {
-      if (onAuthError) onAuthError();
+      if (res.status === 401 && onAuthError) onAuthError();
       setError(res.error || "Failed to delete package.");
       return;
     }

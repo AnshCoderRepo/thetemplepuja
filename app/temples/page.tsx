@@ -48,7 +48,10 @@ export default async function TemplesPage() {
   return (
     <>
       <JsonLd data={[breadcrumbListLd(breadcrumbs), templeItemListLd]} />
-      <TemplesListingClient initialTemples={activeTemples} />
+      <TemplesListingClient
+        initialTemples={activeTemples}
+        initialCreatives={catalog.siteContent?.pageCreatives?.temples}
+      />
     </>
   );
 }

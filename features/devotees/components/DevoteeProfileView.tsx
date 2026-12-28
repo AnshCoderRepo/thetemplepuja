@@ -422,6 +422,9 @@ export default function DevoteeProfileView() {
     }
     setProfile(res.user);
     syncFormFields(res.user);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("devotee-auth-changed"));
+    }
     setSaveFeedback({ ok: true, text: successText });
   };
 
@@ -454,14 +457,40 @@ export default function DevoteeProfileView() {
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaveFeedback(null);
+
+    const nextName = editName.trim();
+    const nextPhone = editPhone.trim();
+    const nextGotra = editGotra.trim();
+    const nextCity = editCity.trim();
+    const nextPhoto = editPhotoUrl.trim();
+
+    const payload: {
+      name?: string;
+      phone?: string;
+      gotra?: string;
+      city?: string;
+      photoUrl?: string;
+    } = {};
+
+    if (nextName && nextName !== (profile?.name || "").trim()) {
+      payload.name = nextName;
+    }
+    if (nextPhone !== (profile?.phone || "").trim() && nextPhone) {
+      payload.phone = nextPhone;
+    }
+    if (nextGotra !== (profile?.gotra || "").trim()) {
+      payload.gotra = nextGotra;
+    }
+    if (nextCity !== (profile?.city || "").trim()) {
+      payload.city = nextCity;
+    }
+    if (nextPhoto !== (profile?.photoUrl || "").trim()) {
+      payload.photoUrl = nextPhoto;
+    }
+
+    // Even if nothing differs cleanly, still confirm or run partial update without blocking
     setSaveBusy(true);
-    const res = await updateCurrentDevoteeProfile({
-      name: editName.trim() || undefined,
-      phone: editPhone.trim() || undefined,
-      gotra: editGotra.trim(),
-      city: editCity.trim(),
-      photoUrl: editPhotoUrl,
-    });
+    const res = await updateCurrentDevoteeProfile(payload);
     setSaveBusy(false);
     if (!res.ok || !res.user) {
       setSaveFeedback({
@@ -472,6 +501,9 @@ export default function DevoteeProfileView() {
     }
     setProfile(res.user);
     syncFormFields(res.user);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("devotee-auth-changed"));
+    }
     setSaveFeedback({
       ok: true,
       text: copy.settings.profileUpdated,

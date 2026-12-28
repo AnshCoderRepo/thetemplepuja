@@ -44,20 +44,22 @@ export async function translateTextToAllLanguages(
     });
 
     if (!res.ok) {
-      console.warn(`[translate-client] API returned status ${res.status}`);
-      return baseResult;
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody?.error || `Translation service returned ${res.status}`);
     }
 
     const data = await res.json();
-    if (data.ok && data.translations) {
-      for (const tl of targetLocales) {
-        if (data.translations[tl]) {
-          baseResult[tl] = data.translations[tl];
-        }
+    if (!data.ok || !data.translations) {
+      throw new Error(data?.error || "Translation failed.");
+    }
+    for (const tl of targetLocales) {
+      if (typeof data.translations[tl] === "string" && data.translations[tl].trim()) {
+        baseResult[tl] = data.translations[tl].trim();
       }
     }
   } catch (err) {
-    console.error("[translate-client] Network error during translation:", err);
+    console.error("[translate-client] Translation error:", err);
+    throw err instanceof Error ? err : new Error("Translation failed.");
   }
 
   return baseResult;
@@ -93,16 +95,30 @@ export async function translateFieldsToAllLanguages(
       }),
     });
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data.ok && data.translations) {
-        for (const tl of targetLocales) {
-          result[tl] = { ...fields, ...(data.translations[tl] || {}) };
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody?.error || `Translation service returned ${res.status}`);
+    }
+
+    const data = await res.json();
+    if (!data.ok || !data.translations) {
+      throw new Error(data?.error || "Translation failed.");
+    }
+
+    for (const tl of targetLocales) {
+      const tlData = (data.translations[tl] || {}) as Record<string, string>;
+      const cleanMap: Record<string, string> = {};
+      for (const key of Object.keys(fields)) {
+        const val = typeof tlData[key] === "string" ? tlData[key].trim() : "";
+        if (val) {
+          cleanMap[key] = val;
         }
       }
+      result[tl] = cleanMap;
     }
   } catch (err) {
     console.error("[translate-client] Batch fields translation error:", err);
+    throw err instanceof Error ? err : new Error("Batch translation failed.");
   }
 
   return result;

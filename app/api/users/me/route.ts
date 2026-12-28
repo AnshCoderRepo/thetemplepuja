@@ -7,18 +7,28 @@ import {
 } from "@/lib/server-store";
 import type { UserProfile } from "@/lib/storage";
 
+export const dynamic = "force-dynamic";
+
 function extractDevoteeSubject(req: NextRequest): {
   hasToken: boolean;
   subject: string | null;
 } {
-  const cookieToken = req.cookies.get("devotee_session")?.value;
+  const cookieToken = req.cookies.get("devotee_session")?.value?.trim() || "";
   const authHeader = req.headers.get("authorization") || "";
   const bearerToken = authHeader.startsWith("Bearer ")
     ? authHeader.slice(7).trim()
     : "";
-  const token = cookieToken || bearerToken;
-  if (!token) return { hasToken: false, subject: null };
-  return { hasToken: true, subject: verifyDevoteeSessionToken(token) };
+  const altHeaderToken = req.headers.get("x-devotee-token")?.trim() || "";
+
+  const candidates = [cookieToken, bearerToken, altHeaderToken].filter(Boolean);
+  if (candidates.length === 0) return { hasToken: false, subject: null };
+
+  for (const tok of candidates) {
+    const verified = verifyDevoteeSessionToken(tok);
+    if (verified) return { hasToken: true, subject: verified };
+  }
+
+  return { hasToken: true, subject: null };
 }
 
 function serializeMeUser(user: UserProfile) {
@@ -74,10 +84,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({
-    authenticated: true,
-    user: serializeMeUser(user),
-  });
+  return NextResponse.json(
+    {
+      authenticated: true,
+      user: serializeMeUser(user),
+    },
+    { headers: { "Cache-Control": "private, no-store, must-revalidate" } }
+  );
 }
 
 /**

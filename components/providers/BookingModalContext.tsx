@@ -1,12 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 import type { IncompleteBooking } from "@/lib/incomplete-booking";
 import {
   getActiveBookingSession,
   saveActiveBookingSession,
 } from "@/lib/booking-session";
+import { useModalBackHandler } from "@/hooks";
 
 export type ResumeBookingData = Partial<IncompleteBooking>;
 
@@ -15,12 +17,14 @@ interface BookingModalContextType {
   selectedPoojaSlug: string | null;
   resumeData: ResumeBookingData | null;
   openBooking: (poojaSlug?: string, resumeData?: ResumeBookingData | null) => void;
-  closeBooking: () => void;
+  closeBooking: (afterClose?: () => void) => void;
 }
 
 const BookingModalContext = createContext<BookingModalContextType | undefined>(undefined);
 
 export function BookingModalProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const prevPathnameRef = useRef(pathname);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedPoojaSlug, setSelectedPoojaSlug] = useState<string | null>(null);
   const [resumeData, setResumeData] = useState<ResumeBookingData | null>(null);
@@ -49,13 +53,29 @@ export function BookingModalProvider({ children }: { children: React.ReactNode }
     }
   }, []);
 
-  const closeBooking = useCallback(() => {
+  const hideBookingState = useCallback(() => {
     setIsOpen(false);
     setSelectedPoojaSlug(null);
     setResumeData(null);
     // Mark session as closed so refreshing does not force-open a deliberately closed modal
     saveActiveBookingSession({ isOpen: false });
   }, []);
+
+  const { closeWithHistory: closeBooking } = useModalBackHandler(
+    isOpen,
+    hideBookingState,
+    "booking"
+  );
+
+  // Ensure navigating to a different route never leaves the modal orphaned on screen
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname;
+      if (isOpen) {
+        hideBookingState();
+      }
+    }
+  }, [pathname, isOpen, hideBookingState]);
 
   // Sync body overflow when modal is opened/closed
   useEffect(() => {

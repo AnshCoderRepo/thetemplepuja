@@ -27,6 +27,106 @@ const LANGUAGE_NAMES: Record<string, string> = {
   ta: "Tamil",
 };
 
+function getGeminiApiKey(): string | undefined {
+  return (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_GEMINI_API_KEY ||
+    process.env.GOOGLE_AI_API_KEY ||
+    undefined
+  );
+}
+
+function detectActualScriptLocale(text: string): "en" | "hi" | "te" | "ta" | null {
+  const clean = text.trim();
+  if (!clean) return null;
+  if (/[\u0900-\u097F]/.test(clean) && !/[A-Za-z]/.test(clean)) return "hi";
+  if (/[\u0C00-\u0C7F]/.test(clean) && !/[A-Za-z]/.test(clean)) return "te";
+  if (/[\u0B80-\u0BFF]/.test(clean) && !/[A-Za-z]/.test(clean)) return "ta";
+  if (/[A-Za-z]/.test(clean) && !/[\u0900-\u0D7F]/.test(clean)) return "en";
+  return null;
+}
+
+function hasTranslatableWords(text: string): boolean {
+  // Ignore pure numbers, URLs, emails, and single brand tokens
+  const stripped = text
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\S+@\S+\.\S+/g, "")
+    .replace(/templepujasewa/gi, "")
+    .trim();
+  return /[A-Za-z\u0900-\u0D7F]{2,}/.test(stripped);
+}
+
+function isMeaningfulTranslation(
+  input: string,
+  output: string | null | undefined,
+  sl: string,
+  tl: string
+): output is string {
+  if (!output || typeof output !== "string") return false;
+  const trimmedOut = output.trim();
+  if (!trimmedOut) return false;
+  if (/^\s*<!DOCTYPE|^\s*<html/i.test(trimmedOut)) return false;
+
+  const cleanIn = input.trim();
+  if (sl.toLowerCase() === tl.toLowerCase()) return true;
+  if (!hasTranslatableWords(cleanIn)) return true;
+
+  // Cross-script translation must not return identical text unchanged
+  if (trimmedOut.toLowerCase() === cleanIn.toLowerCase()) {
+    return false;
+  }
+
+  // Translating into Hindi/Telugu/Tamil must produce native Indic script when input is Latin
+  if (
+    (tl === "hi" || tl === "te" || tl === "ta") &&
+    /[A-Za-z]{3,}/.test(cleanIn) &&
+    !/[\u0900-\u0D7F]/.test(trimmedOut)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+const BOOK_VERB_LEADING_REGEX =
+  /^\s*book\b(?=\s+(?:now|today|online|here|your|a|an|the|sacred|vedic|temple|special|authentic|verified|certified|puja|pooja|pujas|poojas|chadhava|seva|arpan|pandit|ritual|rituals)\b)/i;
+
+function prepareTextForMachineTranslation(text: string, sl: string): string {
+  if (sl.toLowerCase() !== "en") return text;
+  // Prevent Google/MyMemory from translating imperative "Book ..." as "पुस्तक" (textbook noun)
+  if (BOOK_VERB_LEADING_REGEX.test(text)) {
+    return text.replace(/^\s*book\b/i, "Reserve");
+  }
+  return text;
+}
+
+function postProcessMachineTranslation(
+  translated: string,
+  sl: string,
+  tl: string,
+  originalInput: string
+): string {
+  let out = translated.trim();
+  if (sl.toLowerCase() === "en" && BOOK_VERB_LEADING_REGEX.test(originalInput)) {
+    if (tl === "hi") {
+      out = out
+        .replace(/आरक्षित करें/g, "बुक करें")
+        .replace(/आरक्षित/g, "बुक")
+        .replace(/रिजर्व करें/g, "बुक करें")
+        .replace(/रिज़र्व करें/g, "बुक करें")
+        .replace(/रिजर्व/g, "बुक")
+        .replace(/रिज़र्व/g, "बुक");
+    } else if (tl === "te") {
+      out = out.replace(/రిజర్వ్/g, "బుక్").replace(/బుక్ చేయండి చేయండి/g, "బుక్ చేయండి");
+    } else if (tl === "ta") {
+      out = out
+        .replace(/ஒதுக்குங்கள்/g, "முன்பதிவு செய்யுங்கள்")
+        .replace(/ரிசர்வ்/g, "முன்பதிவு");
+    }
+  }
+  return out;
+}
+
 /**
  * 1. Google Gemini Flash Translation Engine (Active when GEMINI_API_KEY is present)
  */
@@ -47,7 +147,7 @@ Return ONLY the raw translated text with NO additional explanation, commentary, 
 Text to translate:
 ${text}`;
 
-  const models = ["gemini-1.5-flash", "gemini-2.0-flash"];
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
 
   for (const model of models) {
     try {
@@ -203,6 +303,14 @@ async function translateWithGoogleChrome(
         return data.join("");
       }
       if (Array.isArray(data[0]) && typeof data[0][0] === "string") {
+        // When sl=auto Google returns [[translatedText, detectedLang]] — don't concatenate the lang code.
+        if (
+          data[0].length === 2 &&
+          typeof data[0][1] === "string" &&
+          /^[a-z]{2,3}(-[A-Z]{2})?$/.test(data[0][1])
+        ) {
+          return data.map((item: unknown) => (Array.isArray(item) ? item[0] : item)).join("");
+        }
         return data[0].map((item: unknown) => (Array.isArray(item) ? item[0] : item)).join("");
       }
     }
@@ -296,18 +404,29 @@ export async function translateText(
 ): Promise<string> {
   const clean = text.trim();
   if (!clean) return "";
-  if (sl.toLowerCase() === tl.toLowerCase()) return clean;
 
-  const cacheKey = getCacheKey(clean, sl, tl);
+  const detectedSl = detectActualScriptLocale(clean);
+  const actualSl =
+    detectedSl && detectedSl !== sl.toLowerCase() && (sl.toLowerCase() === "en" || sl.toLowerCase() === "auto")
+      ? detectedSl
+      : sl.toLowerCase();
+
+  if (actualSl === tl.toLowerCase()) return clean;
+
+  if (!hasTranslatableWords(clean)) {
+    return clean;
+  }
+
+  const cacheKey = getCacheKey(clean, actualSl, tl);
   if (translationCache.has(cacheKey)) {
     return translationCache.get(cacheKey)!;
   }
 
   // 1. Try Gemini AI if API key is configured
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const geminiKey = getGeminiApiKey();
   if (geminiKey) {
-    const aiResult = await translateWithGemini(clean, sl, tl, geminiKey);
-    if (aiResult) {
+    const aiResult = await translateWithGemini(clean, actualSl, tl, geminiKey);
+    if (isMeaningfulTranslation(clean, aiResult, actualSl, tl)) {
       setCache(cacheKey, aiResult);
       return aiResult;
     }
@@ -316,8 +435,8 @@ export async function translateText(
   // 2. Try Groq AI if API key is configured
   const groqKey = process.env.GROQ_API_KEY;
   if (groqKey) {
-    const aiResult = await translateWithGroq(clean, sl, tl, groqKey);
-    if (aiResult) {
+    const aiResult = await translateWithGroq(clean, actualSl, tl, groqKey);
+    if (isMeaningfulTranslation(clean, aiResult, actualSl, tl)) {
       setCache(cacheKey, aiResult);
       return aiResult;
     }
@@ -326,37 +445,184 @@ export async function translateText(
   // 3. Try OpenAI if API key is configured
   const openAiKey = process.env.OPENAI_API_KEY;
   if (openAiKey) {
-    const aiResult = await translateWithOpenAI(clean, sl, tl, openAiKey);
-    if (aiResult) {
+    const aiResult = await translateWithOpenAI(clean, actualSl, tl, openAiKey);
+    if (isMeaningfulTranslation(clean, aiResult, actualSl, tl)) {
       setCache(cacheKey, aiResult);
       return aiResult;
     }
   }
 
-  // 3. Try Google Chrome Neural Client
-  const chromeResult = await translateWithGoogleChrome(clean, sl, tl);
-  if (chromeResult) {
+  const mtInput = prepareTextForMachineTranslation(clean, actualSl);
+
+  // 4. Try Google Chrome Neural Client
+  const rawChromeResult = await translateWithGoogleChrome(mtInput, actualSl, tl);
+  const chromeResult = rawChromeResult
+    ? postProcessMachineTranslation(rawChromeResult, actualSl, tl, clean)
+    : null;
+  if (isMeaningfulTranslation(clean, chromeResult, actualSl, tl)) {
     setCache(cacheKey, chromeResult);
     return chromeResult;
   }
 
-  // 4. Try MyMemory Neural API
-  const myMemoryResult = await translateWithMyMemory(clean, sl, tl);
-  if (myMemoryResult) {
+  // 5. Try MyMemory Neural API
+  const rawMyMemoryResult = await translateWithMyMemory(mtInput, actualSl, tl);
+  const myMemoryResult = rawMyMemoryResult
+    ? postProcessMachineTranslation(rawMyMemoryResult, actualSl, tl, clean)
+    : null;
+  if (isMeaningfulTranslation(clean, myMemoryResult, actualSl, tl)) {
     setCache(cacheKey, myMemoryResult);
     return myMemoryResult;
   }
 
-  // 5. Try Google GTX
-  const gtxResult = await translateWithGoogleGtx(clean, sl, tl);
-  if (gtxResult) {
+  // 6. Try Google GTX
+  const rawGtxResult = await translateWithGoogleGtx(mtInput, actualSl, tl);
+  const gtxResult = rawGtxResult
+    ? postProcessMachineTranslation(rawGtxResult, actualSl, tl, clean)
+    : null;
+  if (isMeaningfulTranslation(clean, gtxResult, actualSl, tl)) {
     setCache(cacheKey, gtxResult);
     return gtxResult;
   }
 
-  // 6. Graceful fallback
-  console.warn(`[translate-service] All translation engines exhausted for ${sl}->${tl}: "${clean.slice(0, 30)}..."`);
+  // 7. Graceful fallback (not cached so subsequent retries can succeed)
+  console.warn(`[translate-service] All translation engines exhausted for ${actualSl}->${tl}: "${clean.slice(0, 30)}..."`);
   return clean;
+}
+
+async function translateFieldsWithLLM(
+  nonEmptyFields: Record<string, string>,
+  sl: string,
+  tl: string
+): Promise<Record<string, string> | null> {
+  const geminiKey = getGeminiApiKey();
+  const groqKey = process.env.GROQ_API_KEY;
+  const openAiKey = process.env.OPENAI_API_KEY;
+  if (!geminiKey && !groqKey && !openAiKey) return null;
+
+  const fromLang = LANGUAGE_NAMES[sl] || sl;
+  const toLang = LANGUAGE_NAMES[tl] || tl;
+  const instruction = `You are an expert Vedic and Indian spiritual language translator.
+Translate the JSON string values below from ${fromLang} to ${toLang}.
+Preserve JSON keys identically, keep sacred Vedic terms natural (Puja, Sankalp, Gotra, Prasad, Pandit, Chadhava, Muhurat, Hawan, Aarti), and translate action words like "Book" as booking/scheduling (never as textbook).
+Return ONLY a valid JSON object with the exact same keys.`;
+
+  const parseJsonMap = (raw: string | undefined): Record<string, string> | null => {
+    if (!raw) return null;
+    const cleaned = raw
+      .trim()
+      .replace(/^```json\s*/i, "")
+      .replace(/^```\s*/i, "")
+      .replace(/```$/i, "")
+      .trim();
+    try {
+      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+      const out: Record<string, string> = {};
+      for (const k of Object.keys(nonEmptyFields)) {
+        const val = parsed[k];
+        if (typeof val === "string" && isMeaningfulTranslation(nonEmptyFields[k], val, sl, tl)) {
+          out[k] = val.trim();
+        }
+      }
+      return Object.keys(out).length > 0 ? out : null;
+    } catch {
+      return null;
+    }
+  };
+
+  if (geminiKey) {
+    for (const model of ["gemini-2.5-flash", "gemini-2.0-flash"]) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [{ text: `${instruction}\n\n${JSON.stringify(nonEmptyFields)}` }],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.1,
+                responseMimeType: "application/json",
+              },
+            }),
+            signal: AbortSignal.timeout(9000),
+          }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          const parsed = parseJsonMap(data?.candidates?.[0]?.content?.parts?.[0]?.text);
+          if (parsed) return parsed;
+        }
+      } catch {
+        // Fallback to next engine
+      }
+    }
+  }
+
+  if (groqKey) {
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${groqKey}`,
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: instruction },
+            { role: "user", content: JSON.stringify(nonEmptyFields) },
+          ],
+          temperature: 0.1,
+        }),
+        signal: AbortSignal.timeout(9000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = parseJsonMap(data?.choices?.[0]?.message?.content);
+        if (parsed) return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  if (openAiKey) {
+    try {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${openAiKey}`,
+        },
+        body: JSON.stringify({
+          model: "gpt-4o-mini",
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: instruction },
+            { role: "user", content: JSON.stringify(nonEmptyFields) },
+          ],
+          temperature: 0.1,
+        }),
+        signal: AbortSignal.timeout(9000),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const parsed = parseJsonMap(data?.choices?.[0]?.message?.content);
+        if (parsed) return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -368,15 +634,37 @@ export async function translateFields(
   targets: string[]
 ): Promise<Record<string, Record<string, string>>> {
   const keys = Object.keys(fields);
+  const nonEmptyFields: Record<string, string> = {};
+  for (const k of keys) {
+    const val = (fields[k] || "").trim();
+    if (val) nonEmptyFields[k] = val;
+  }
+
   const results: Record<string, Record<string, string>> = {};
 
   await Promise.all(
     targets.map(async (tl) => {
       results[tl] = {};
+      if (Object.keys(nonEmptyFields).length === 0) return;
+
+      const batchMap = await translateFieldsWithLLM(nonEmptyFields, source, tl);
+      if (batchMap) {
+        for (const [k, translatedVal] of Object.entries(batchMap)) {
+          results[tl][k] = translatedVal;
+          setCache(getCacheKey(nonEmptyFields[k], source, tl), translatedVal);
+        }
+      }
+
       await Promise.all(
         keys.map(async (k) => {
-          const val = fields[k] || "";
-          results[tl][k] = await translateText(val, source, tl);
+          const val = (fields[k] || "").trim();
+          if (!val) {
+            results[tl][k] = "";
+            return;
+          }
+          if (!results[tl][k]) {
+            results[tl][k] = await translateText(val, source, tl);
+          }
         })
       );
     })

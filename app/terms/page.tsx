@@ -178,6 +178,10 @@ export default function TermsPage() {
             </h2>
             <p>
               For questions regarding these Terms, please reach out to our legal and coordination desk at{" "}
+              <a href={`tel:+91${SITE_CONFIG.contact.phoneRaw}`} className="text-saffron-600 underline font-medium">
+                {SITE_CONFIG.contact.phoneDisplay}
+              </a>{" "}
+              or{" "}
               <a href={`mailto:${SITE_CONFIG.contact.email}`} className="text-saffron-600 underline font-medium">
                 {SITE_CONFIG.contact.email}
               </a>{" "}

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { BookPageHeader } from "@/components/layout";
-import { JsonLd } from "@/components/common";
+import { JsonLd, PageCreativeHeader } from "@/components/common";
 import { PoojaCatalog } from "@/features/catalog";
 import { activePoojas } from "@/lib/data";
 import { getResolvedCatalog } from "@/lib/server-store";
@@ -40,16 +39,12 @@ export default async function PujaListingPage() {
           itemListLd(activePoojas(catalog.poojas)),
         ]}
       />
-      <BookPageHeader
-        eyebrow="🪔 Sacred Pujas"
-        crumb="Puja"
-        title={
-          <>
-            Book Sacred <span className="text-amber-200">Vedic Pujas</span>
-          </>
-        }
+      <PageCreativeHeader
+        page="puja"
+        srHeading="Book Sacred Vedic Pujas"
+        initialCreatives={catalog.siteContent?.pageCreatives?.puja}
       />
-      <section className="section-pad bg-cream pb-24 md:pb-24">
+      <section id="pooja-catalog" className="section-pad bg-cream pt-4 sm:pt-6 pb-24 md:pb-24">
         <PoojaCatalog />
       </section>
     </>

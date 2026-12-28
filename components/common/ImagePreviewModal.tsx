@@ -4,6 +4,7 @@ import { useEffect, useCallback, useState } from "react";
 import Image from "next/image";
 import { createPortal } from "react-dom";
 import { Camera, X, Sparkles, ZoomIn } from "lucide-react";
+import { useModalBackHandler } from "@/hooks";
 
 export interface ImagePreviewModalProps {
   isOpen: boolean;
@@ -23,6 +24,11 @@ export default function ImagePreviewModal({
   photoCount = "1/1",
 }: ImagePreviewModalProps) {
   const [mounted, setMounted] = useState(false);
+  const { closeWithHistory } = useModalBackHandler(
+    isOpen,
+    onClose,
+    "image-preview"
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -32,10 +38,10 @@ export default function ImagePreviewModal({
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        closeWithHistory();
       }
     },
-    [onClose]
+    [closeWithHistory]
   );
 
   useEffect(() => {
@@ -59,7 +65,7 @@ export default function ImagePreviewModal({
       aria-label={title || "Pooja Image Preview"}
       style={{ backgroundColor: "rgba(10, 8, 6, 0.96)" }}
       className="fixed inset-0 z-[100] flex flex-col items-center justify-between backdrop-blur-md p-3 sm:p-6 animate-in fade-in duration-200 select-none"
-      onClick={onClose}
+      onClick={() => closeWithHistory()}
     >
       {/* Top Controls Bar */}
       <div
@@ -83,7 +89,7 @@ export default function ImagePreviewModal({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => closeWithHistory()}
             className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/30 text-white transition-all shadow-md focus:outline-none focus:ring-2 focus:ring-amber-400"
             aria-label="Close image preview"
           >

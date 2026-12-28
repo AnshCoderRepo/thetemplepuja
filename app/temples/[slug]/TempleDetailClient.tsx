@@ -21,10 +21,7 @@ import {
   Sparkles,
   X,
   BookOpen,
-  HelpCircle,
-  ChevronDown,
   ArrowRight,
-  Award,
 } from "lucide-react";
 import {
   getLocalizedPoojaDescription,
@@ -46,7 +43,6 @@ import { trackViewContent, trackBookingStart } from "@/lib/meta-pixel";
 import { trackPujaView, trackBookingCtaClick } from "@/lib/gtag";
 import {
   getTempleFestivals,
-  getTempleFaqs,
   getRelatedTemplesForTemple,
   getRelatedBlogsForTemple,
 } from "@/lib/temple-content";
@@ -103,7 +99,6 @@ export default function TempleDetailClient({
   }, [temple, allPoojas]);
 
   const festivals = useMemo(() => getTempleFestivals(temple), [temple]);
-  const faqs = useMemo(() => getTempleFaqs(temple), [temple]);
 
   const poolTemples = useMemo(() => {
     if (catalogTemples && catalogTemples.length > 0) return catalogTemples;
@@ -371,31 +366,6 @@ export default function TempleDetailClient({
               </section>
             )}
 
-            {/* Booking Information & Devotee Journey */}
-            <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/40 via-white to-amber-50/30 p-6 sm:p-8 shadow-card space-y-4">
-              <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs uppercase tracking-wider">
-                <Award className="h-4 w-4 text-emerald-600" />
-                <span>Sanctum Seva Guarantee</span>
-              </div>
-              <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                How Online Puja at {displayName} Works
-              </h2>
-              <p className="text-xs sm:text-sm text-ink-soft leading-relaxed">
-                Devotees unable to travel to {temple.city} can experience authentic Vedic ceremonies performed inside this holy shrine. Authorized Shastri Ji invokes your family gotra and names in the sacred Sankalp, followed by live streaming / HD video proof and consecrated prasad delivery directly to your home.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
-                  ✅ 100% Inside Sanctum Performance
-                </div>
-                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
-                  ✅ Family Gotra & Name Sankalp
-                </div>
-                <div className="rounded-xl border border-emerald-100 bg-white p-3 text-xs text-ink font-medium shadow-2xs">
-                  ✅ Sacred Prasad Shipped to Home
-                </div>
-              </div>
-            </section>
-
             {/* Sacred Photo Gallery */}
             {allImages.length > 0 && (
               <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
@@ -425,35 +395,6 @@ export default function TempleDetailClient({
                         <Maximize2 className="h-5 w-5 text-white opacity-0 group-hover/img:opacity-100 transition-opacity drop-shadow-md" />
                       </div>
                     </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Frequently Asked Questions (FAQ) */}
-            {faqs.length > 0 && (
-              <section className="rounded-3xl border border-saffron-200/80 bg-white p-6 sm:p-8 shadow-card space-y-4">
-                <div className="flex items-center gap-2 text-saffron-800 font-bold text-xs uppercase tracking-wider">
-                  <HelpCircle className="h-4 w-4 text-saffron-600" />
-                  <span>Devotee Inquiries</span>
-                </div>
-                <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                  Frequently Asked Questions About {displayName}
-                </h2>
-                <div className="space-y-3 pt-2">
-                  {faqs.map((f, idx) => (
-                    <details
-                      key={idx}
-                      className="group rounded-2xl border border-saffron-100 bg-saffron-50/20 p-4 transition-all open:bg-saffron-50/50 open:border-saffron-300"
-                    >
-                      <summary className="flex cursor-pointer items-center justify-between gap-3 font-bold text-sm text-slate-900 list-none select-none">
-                        <span>{f.question}</span>
-                        <ChevronDown className="h-4 w-4 text-saffron-600 shrink-0 transition-transform duration-200 group-open:rotate-180" />
-                      </summary>
-                      <p className="mt-2.5 pt-2.5 border-t border-saffron-100 text-xs sm:text-sm text-ink-soft leading-relaxed">
-                        {f.answer}
-                      </p>
-                    </details>
                   ))}
                 </div>
               </section>

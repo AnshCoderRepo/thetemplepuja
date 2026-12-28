@@ -3,7 +3,7 @@ import dynamic from "next/dynamic";
 import { Footer } from "@/components/layout";
 import { JsonLd, ContinueBookingSection } from "@/components/common";
 import { Hero, WhyChooseUs, HowOnlinePujaWorks } from "@/features/home";
-import { PoojaCatalog } from "@/features/catalog";
+import { PoojaCatalog, PujaVidhiAndSamagri, PujaBookingSteps } from "@/features/catalog";
 import HomeCatalogHeader from "@/components/home/HomeCatalogHeader";
 
 const OurGallerySection = dynamic(
@@ -72,6 +72,12 @@ export default function Home() {
         </section>
 
         <HowOnlinePujaWorks />
+        <div className="bg-[#FFFDF9] py-10 sm:py-14">
+          <div className="container-px mx-auto max-w-6xl space-y-12 sm:space-y-16">
+            <PujaVidhiAndSamagri />
+            <PujaBookingSteps />
+          </div>
+        </div>
         <WhyChooseUs />
         <OurGallerySection />
         <Testimonials />
