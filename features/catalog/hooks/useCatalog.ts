@@ -23,6 +23,7 @@ import type { ResolvedCatalog } from "../types/catalog.types";
 
 import type { PlatformSettings } from "@/lib/chatbot-types";
 import type { SiteContent } from "@/lib/cms-types";
+import type { StandalonePackage } from "@/lib/persistence";
 
 export interface CatalogState {
   poojas: Pooja[];
@@ -31,6 +32,7 @@ export interface CatalogState {
   coupons: Record<string, Coupon>;
   poojaDates: PoojaDate[];
   temples: Temple[];
+  packages: StandalonePackage[];
   platformSettings?: PlatformSettings;
   siteContent?: SiteContent;
   testimonials: Testimonial[];
@@ -110,6 +112,7 @@ export function useCatalog(): CatalogState {
     coupons: catalog?.coupons ?? staticCoupons,
     poojaDates: catalog?.poojaDates ?? defaultPoojaDates,
     temples: catalog?.temples ?? [],
+    packages: catalog?.packages ?? [],
     platformSettings: catalog?.platformSettings,
     siteContent: catalog?.siteContent,
     testimonials: catalog?.testimonials ?? [],

@@ -17,7 +17,7 @@ export function organizationLd() {
     availableLanguage: ["Hindi", "English", "Telugu", "Tamil"],
   };
 
-  if (SITE_CONFIG.contact.phoneRaw && !SITE_CONFIG.contact.phoneRaw.includes("9621014155")) {
+  if (SITE_CONFIG.contact.phoneRaw) {
     contactPoint.telephone = `+${SITE_CONFIG.contact.countryCode}-${SITE_CONFIG.contact.phoneRaw}`;
   }
 

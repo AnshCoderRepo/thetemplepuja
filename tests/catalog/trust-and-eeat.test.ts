@@ -71,11 +71,9 @@ describe("Trust, E-E-A-T and Business Credibility Audit (Step 8)", () => {
       expect(SITE_CONFIG.contact.email).toBe("infotemplepujasewa@gmail.com");
     });
 
-    it("safeguards personal phone numbers when masked", () => {
-      const maskedPhone = "9621014155";
-      if (SITE_CONFIG.contact.phoneRaw?.includes(maskedPhone)) {
-        expect(SITE_CONFIG.contact.phoneRaw).not.toBe(maskedPhone);
-      }
+    it("verifies official helpline number is active in SITE_CONFIG", () => {
+      expect(SITE_CONFIG.contact.phoneRaw).toBe("9621014155");
+      expect(SITE_CONFIG.contact.phoneDisplay).toBe("+91 96210 14155");
     });
 
     it("ensures contactInfo has WhatsApp and Email support available", () => {

@@ -1693,7 +1693,7 @@ export default function CmsManager({
                       footer: { ...content.footer, phone: e.target.value },
                     })
                   }
-                  placeholder="+91 87653 01563"
+                  placeholder="+91 96210 14155"
                 />
               </Field>
 
@@ -1721,7 +1721,7 @@ export default function CmsManager({
                       footer: { ...content.footer, whatsappNumber: e.target.value },
                     })
                   }
-                  placeholder="+91 87653 01563"
+                  placeholder="+91 96210 14155"
                 />
               </Field>
 

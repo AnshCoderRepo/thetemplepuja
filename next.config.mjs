@@ -23,6 +23,13 @@ const nextConfig = {
     ],
   },
   compress: true,
+  webpack: (config, { dev }) => {
+    if (dev) {
+      // Avoid OneDrive file-locking ENOENT crashes in .next/cache/webpack/*.pack.gz_
+      config.cache = { type: "memory" };
+    }
+    return config;
+  },
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },

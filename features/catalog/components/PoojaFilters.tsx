@@ -7,7 +7,7 @@ import { useI18n } from "@/components/providers";
 
 const FILTER_LABELS = {
   en: {
-    searchPlaceholder: "Search pujas by name, deity (Shiva, Ganesha...), dosha, benefit...",
+    searchPlaceholder: "Search pujas or packages by name, deity (Shiva, Ganesha...), dosha...",
     showing: "Showing",
     of: "of",
     ceremonies: "ceremonies",
@@ -17,6 +17,8 @@ const FILTER_LABELS = {
     homePuja: "Home Puja",
     allCategories: "All Categories",
     allDeities: "All Deities",
+    allPackages: "All Packages",
+    packagePrefix: "Package:",
     sortUpcoming: "Upcoming Dates (Today First)",
     sortPriceAsc: "Price: Low to High",
     sortPriceDesc: "Price: High to Low",
@@ -30,7 +32,7 @@ const FILTER_LABELS = {
     clearAll: "Clear all",
   },
   hi: {
-    searchPlaceholder: "नाम, देवता (शिव, गणेश...), दोष या लाभ से पूजा खोजें...",
+    searchPlaceholder: "नाम, पैकेज, देवता (शिव, गणेश...), दोष या लाभ से पूजा खोजें...",
     showing: "दिखा रहे हैं",
     of: "में से",
     ceremonies: "पूजाएँ",
@@ -40,6 +42,8 @@ const FILTER_LABELS = {
     homePuja: "गृह पूजा",
     allCategories: "सभी श्रेणियाँ",
     allDeities: "सभी देवी-देवता",
+    allPackages: "सभी पैकेज",
+    packagePrefix: "पैकेज:",
     sortUpcoming: "आगामी तिथियाँ (पहले आज)",
     sortPriceAsc: "दक्षिणा: कम से अधिक",
     sortPriceDesc: "दक्षिणा: अधिक से कम",
@@ -53,7 +57,7 @@ const FILTER_LABELS = {
     clearAll: "सभी हटाएँ",
   },
   te: {
-    searchPlaceholder: "పేరు, దేవుడు (శివ, గణేశ...), దోషం ద్వారా పూజలను వెతకండి...",
+    searchPlaceholder: "పేరు, ప్యాకేజీ, దేవుడు (శివ, గణేశ...), దోషం ద్వారా పూజలను వెతకండి...",
     showing: "చూపుతున్నవి",
     of: "/",
     ceremonies: "పూజలు",
@@ -63,6 +67,8 @@ const FILTER_LABELS = {
     homePuja: "గృహ పూజ",
     allCategories: "అన్ని వర్గాలు",
     allDeities: "అన్ని దేవతలు",
+    allPackages: "అన్ని ప్యాకేజీలు",
+    packagePrefix: "ప్యాకేజీ:",
     sortUpcoming: "రాబోయే తేదీలు",
     sortPriceAsc: "ధర: తక్కువ నుండి ఎక్కువ",
     sortPriceDesc: "ధర: ఎక్కువ నుండి తక్కువ",
@@ -76,7 +82,7 @@ const FILTER_LABELS = {
     clearAll: "అన్నీ తీసివేయి",
   },
   ta: {
-    searchPlaceholder: "பெயர், தெய்வம் (சிவன், விநாயகர்...), தோஷம் மூலம் பூஜைகளைத் தேடுங்கள்...",
+    searchPlaceholder: "பெயர், தொகுப்பு, தெய்வம் (சிவன், விநாயகர்...) மூலம் பூஜைகளைத் தேடுங்கள்...",
     showing: "காண்பிப்பது",
     of: "/",
     ceremonies: "பூஜைகள்",
@@ -86,6 +92,8 @@ const FILTER_LABELS = {
     homePuja: "இல்ல பூஜை",
     allCategories: "அனைத்து வகைகள்",
     allDeities: "அனைத்து தெய்வங்கள்",
+    allPackages: "அனைத்து தொகுப்புகள்",
+    packagePrefix: "தொகுப்பு:",
     sortUpcoming: "வரவிருக்கும் தேதிகள்",
     sortPriceAsc: "தட்சிணை: குறைவிலிருந்து அதிகம்",
     sortPriceDesc: "தட்சிணை: அதிகத்திலிருந்து குறைவு",
@@ -110,6 +118,12 @@ export interface DeityItem {
   count?: number;
 }
 
+export interface PackageFilterItem {
+  key: string;
+  name: string;
+  count?: number;
+}
+
 export interface PoojaFiltersProps {
   search: string;
   onSearchChange: (val: string) => void;
@@ -123,6 +137,9 @@ export interface PoojaFiltersProps {
   selectedDeity?: string;
   onDeityChange?: (deity: string) => void;
   deities?: DeityItem[];
+  selectedPackage?: string;
+  onPackageChange?: (pkgKey: string) => void;
+  packages?: PackageFilterItem[];
   sortBy?: string;
   onSortChange?: (sort: string) => void;
   totalCount: number;
@@ -176,6 +193,9 @@ export default function PoojaFilters({
   selectedDeity = "all",
   onDeityChange,
   deities = [],
+  selectedPackage = "all",
+  onPackageChange,
+  packages = [],
   sortBy = "recommended",
   onSortChange,
   totalCount,
@@ -204,6 +224,7 @@ export default function PoojaFilters({
     selectedCategory !== "all" ||
     selectedType !== "all" ||
     selectedDeity !== "all" ||
+    selectedPackage !== "all" ||
     sortBy !== "recommended"
   );
 
@@ -215,6 +236,7 @@ export default function PoojaFilters({
       onCategoryChange("all");
       if (onTypeChange) onTypeChange("all");
       if (onDeityChange) onDeityChange("all");
+      if (onPackageChange) onPackageChange("all");
       if (onSortChange) onSortChange("recommended");
     }
   };
@@ -364,6 +386,30 @@ export default function PoojaFilters({
             </div>
           )}
 
+          {/* Package Dropdown */}
+          {onPackageChange && packages.length > 0 && (
+            <div className="relative inline-flex items-center">
+              <select
+                aria-label={labels.allPackages}
+                value={selectedPackage}
+                onChange={(e) => onPackageChange(e.target.value)}
+                className={`appearance-none rounded-2xl border px-3.5 py-2 pr-8 text-xs font-bold transition-all shadow-2xs cursor-pointer focus:outline-none focus:ring-2 ${
+                  selectedPackage !== "all"
+                    ? "border-indigo-500 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-400"
+                    : "border-saffron-200 bg-white text-ink hover:border-saffron-400"
+                }`}
+              >
+                <option value="all">📦 {labels.allPackages}</option>
+                {packages.map((pkg) => (
+                  <option key={pkg.key} value={pkg.key}>
+                    📦 {pkg.name} {typeof pkg.count === "number" ? `(${pkg.count})` : ""}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-indigo-600" />
+            </div>
+          )}
+
           {/* Sort Dropdown */}
           {onSortChange && (
             <div className="relative inline-flex items-center">
@@ -439,6 +485,23 @@ export default function PoojaFilters({
                   onClick={() => onDeityChange("all")}
                   className="hover:text-red-600"
                   aria-label="Remove deity filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedPackage !== "all" && onPackageChange && (
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-900">
+                <span>
+                  📦 {labels.packagePrefix}{" "}
+                  {packages.find((p) => p.key === selectedPackage)?.name || selectedPackage}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onPackageChange("all")}
+                  className="hover:text-red-600"
+                  aria-label="Remove package filter"
                 >
                   <X className="h-3 w-3" />
                 </button>

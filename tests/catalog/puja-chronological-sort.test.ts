@@ -4,6 +4,7 @@ import {
   parseTimeToMinutes,
   resolvePoojaScheduleInfo,
   sortPoojasChronologically,
+  sortPoojasNewestFirstThenChronological,
   TIMEZONE_INDIA,
 } from "@/lib/puja-sort";
 import type { Pooja } from "@/lib/data";
@@ -229,5 +230,38 @@ describe("Puja Chronological Sorting & Date Resolution (Asia/Kolkata)", () => {
     // DEMO_POOJA is scheduled for today with instant/live start time (0 minutes),
     // so it should be prioritized first among today's events!
     expect(sorted[0].slug).toBe("demo-pooja");
+  });
+
+  it("places newly created pujas (with createdAt) first before older and legacy pujas", () => {
+    const legacy = createMockPooja({
+      slug: "legacy-today",
+      title: "Legacy Today",
+      startDate: "2026-10-15",
+      eventTime: "5:00 AM IST",
+    });
+    const createdEarlier = createMockPooja({
+      slug: "created-earlier",
+      title: "Created Earlier",
+      startDate: "2026-10-18",
+      createdAt: "2026-10-15T08:00:00.000Z",
+    });
+    const createdNewest = createMockPooja({
+      slug: "created-newest",
+      title: "Created Newest",
+      startDate: "2026-10-25",
+      createdAt: "2026-10-15T12:00:00.000Z",
+    });
+
+    const sorted = sortPoojasNewestFirstThenChronological(
+      [legacy, createdEarlier, createdNewest],
+      new Date("2026-10-15T13:00:00.000Z"),
+      "2026-10-15"
+    );
+
+    expect(sorted.map((p) => p.slug)).toEqual([
+      "created-newest",
+      "created-earlier",
+      "legacy-today",
+    ]);
   });
 });

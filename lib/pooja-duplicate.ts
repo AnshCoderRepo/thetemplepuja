@@ -6,6 +6,7 @@
  */
 
 import type { Pooja, PoojaPackage } from "./data";
+import { generatePoojaPackageInstanceId } from "./package-snapshots";
 
 /**
  * Normalizes text to a clean URL-friendly slug.
@@ -121,7 +122,12 @@ export function duplicatePooja(
     chadhavaOptions: source.chadhavaOptions ? [...source.chadhavaOptions] : [],
     assignedAddonIds: source.assignedAddonIds ? [...source.assignedAddonIds] : [],
     packages: source.packages
-      ? source.packages.map((pkg: PoojaPackage) => ({ ...pkg }))
+      ? source.packages.map((pkg: PoojaPackage) => ({
+          ...pkg,
+          id: generatePoojaPackageInstanceId(pkg.name || pkg.id || "pkg"),
+          features: pkg.features ? [...pkg.features] : undefined,
+          benefits: pkg.benefits ? [...pkg.benefits] : undefined,
+        }))
       : undefined,
     // SAFE DEFAULT: Hidden / Draft by default (active: false)
     active: options.activeDefault ?? false,

@@ -74,19 +74,19 @@ export default function Footer() {
     "Connecting devotees worldwide with authentic Vedic rituals, sacred temples, and verified certified pandits.";
 
   const rawHelpline = siteContent?.footer?.phone;
-  const isOldDummyNumber = rawHelpline && (rawHelpline.includes("9988776655") || rawHelpline.includes("998877") || rawHelpline.includes("9621014155"));
+  const isOldDummyNumber = rawHelpline && (rawHelpline.includes("9988776655") || rawHelpline.includes("998877") || rawHelpline.includes("87653"));
   const configuredDisplay = SITE_CONFIG.contact.phoneDisplay;
-  const helplinePhone = !isOldDummyNumber && rawHelpline && !rawHelpline.includes("9621014155")
+  const helplinePhone = !isOldDummyNumber && rawHelpline
     ? rawHelpline
-    : (configuredDisplay && !configuredDisplay.includes("9621014155") ? configuredDisplay : "");
+    : (configuredDisplay || "");
   const helplinePhoneRaw = helplinePhone ? helplinePhone.replace(/\D/g, "") : "";
 
   const rawWhatsApp = siteContent?.footer?.whatsappNumber;
-  const isOldDummyWhatsApp = rawWhatsApp && (rawWhatsApp.includes("9988776655") || rawWhatsApp.includes("998877") || rawWhatsApp.includes("9621014155"));
+  const isOldDummyWhatsApp = rawWhatsApp && (rawWhatsApp.includes("9988776655") || rawWhatsApp.includes("998877") || rawWhatsApp.includes("87653"));
   const configuredWhatsApp = SITE_CONFIG.contact.whatsappNumber;
-  const whatsAppDisplay = !isOldDummyWhatsApp && rawWhatsApp && !rawWhatsApp.includes("9621014155")
+  const whatsAppDisplay = !isOldDummyWhatsApp && rawWhatsApp
     ? rawWhatsApp
-    : (configuredWhatsApp && !configuredWhatsApp.includes("9621014155")
+    : (configuredWhatsApp
       ? (SITE_CONFIG.contact.phoneDisplay || "Chat on WhatsApp")
       : "Chat on WhatsApp");
   const supportEmail = siteContent?.footer?.email || SITE_CONFIG.contact.email;

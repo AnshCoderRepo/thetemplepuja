@@ -11,11 +11,11 @@
  * 2. Set the corresponding environment variables in .env.local
  */
 
-const HIDDEN_PERSONAL_NUMBERS = ["9621014155", "919621014155"];
+const HIDDEN_PERSONAL_NUMBERS: readonly string[] = [];
 
-const DEFAULT_CONTACT_PHONE_RAW = "8765301563";
-const DEFAULT_CONTACT_PHONE_DISPLAY = "+91 87653 01563";
-const DEFAULT_WHATSAPP_NUMBER = "918765301563";
+const DEFAULT_CONTACT_PHONE_RAW = "9621014155";
+const DEFAULT_CONTACT_PHONE_DISPLAY = "+91 96210 14155";
+const DEFAULT_WHATSAPP_NUMBER = "919621014155";
 
 export function isHiddenPhoneNumber(val?: string | null): boolean {
   if (!val) return false;

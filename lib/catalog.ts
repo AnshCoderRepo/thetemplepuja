@@ -237,10 +237,10 @@ export function resetCatalogFaqs(): void {
 
 export function getCatalogSiteContent(): SiteContent {
   const content = read<SiteContent>(SITE_CONTENT_KEY) ?? DEFAULT_SITE_CONTENT;
-  if (content?.footer?.phone && (content.footer.phone.includes("9988776655") || content.footer.phone.includes("998877") || content.footer.phone.includes("9621014155"))) {
+  if (content?.footer?.phone && (content.footer.phone.includes("9988776655") || content.footer.phone.includes("998877") || content.footer.phone.includes("87653"))) {
     content.footer.phone = DEFAULT_SITE_CONTENT.footer?.phone || "";
   }
-  if (content?.footer?.whatsappNumber && (content.footer.whatsappNumber.includes("9988776655") || content.footer.whatsappNumber.includes("998877") || content.footer.whatsappNumber.includes("9621014155"))) {
+  if (content?.footer?.whatsappNumber && (content.footer.whatsappNumber.includes("9988776655") || content.footer.whatsappNumber.includes("998877") || content.footer.whatsappNumber.includes("87653"))) {
     content.footer.whatsappNumber = DEFAULT_SITE_CONTENT.footer?.whatsappNumber || "";
   }
   return content;

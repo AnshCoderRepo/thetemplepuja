@@ -34,24 +34,31 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "Puja not found", packages: [] }, { status: 404 });
       }
 
-      // 1. Packages explicitly on the pooja
+      // 1. Packages explicitly configured on the pooja (snapshots or manual tiers)
       const embeddedPackages = Array.isArray(pooja.packages) ? pooja.packages : [];
 
-      // 2. Standalone packages attached to this pooja by admin
-      const attachedPackages = allActive.filter((pkg) => {
-        if (!Array.isArray(pkg.attachedPoojaSlugs)) return false;
-        return (
-          pkg.attachedPoojaSlugs.includes("all") ||
-          pkg.attachedPoojaSlugs.some((s) => s.toLowerCase().trim() === normalizedSlug)
-        );
-      });
+      // 2. Legacy explicit slug attachments only apply when the pooja has no explicit packages configured.
+      // Master packages with ["all"] grant Step 7 selector eligibility and never auto-attach to every pooja.
+      const attachedPackages =
+        embeddedPackages.length === 0
+          ? allActive.filter((pkg) => {
+              if (!Array.isArray(pkg.attachedPoojaSlugs)) return false;
+              return pkg.attachedPoojaSlugs.some(
+                (s) => s.toLowerCase().trim() === normalizedSlug
+              );
+            })
+          : [];
 
-      // Merge: embedded + attached (avoiding duplicate IDs)
+      // Merge: embedded snapshots first + legacy attached active packages (avoiding duplicate IDs or overridden master snapshots)
       const seenIds = new Set<string>();
+      const seenSourcePackageIds = new Set<string>();
       const combinedPackages = [];
 
       for (const ep of embeddedPackages) {
         const id = ep.id || ep.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        if (ep.sourcePackageId) {
+          seenSourcePackageIds.add(String(ep.sourcePackageId).trim());
+        }
         if (!seenIds.has(id)) {
           seenIds.add(id);
           combinedPackages.push(ep);
@@ -59,17 +66,25 @@ export async function GET(req: NextRequest) {
       }
 
       for (const ap of attachedPackages) {
-        const id = ap.id || ap.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const masterId = String(ap.id || ap._id || "").trim();
+        const id = masterId || ap.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        if (seenSourcePackageIds.has(masterId)) {
+          continue;
+        }
         if (!seenIds.has(id)) {
           seenIds.add(id);
           combinedPackages.push({
             id: ap.id,
             name: ap.name,
             hindiName: ap.hindiName,
+            teluguName: ap.teluguName,
+            tamilName: ap.tamilName,
             price: ap.price,
             originalPrice: ap.originalPrice,
             description: ap.description,
             hindiDescription: ap.hindiDescription,
+            teluguDescription: ap.teluguDescription,
+            tamilDescription: ap.tamilDescription,
             features: ap.features,
             benefits: ap.features,
             devoteeLimit: ap.devoteeLimit,

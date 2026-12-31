@@ -470,7 +470,7 @@ export default function ChatbotManager({
                 <TextInput
                   value={settings.supportPhone || ""}
                   onChange={(e) => setSettings({ ...settings, supportPhone: e.target.value })}
-                  placeholder="+91 87653 01563"
+                  placeholder="+91 96210 14155"
                 />
               </Field>
             </div>

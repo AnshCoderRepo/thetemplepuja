@@ -189,7 +189,7 @@ export default function BookingPackages({
             <p className="text-[11px] text-ink-soft">Exclusive pandit coordination, private muhurat & home prasad delivery.</p>
           </div>
         </div>
-        {SITE_CONFIG.contact.phoneRaw && !SITE_CONFIG.contact.phoneRaw.includes("9621014155") ? (
+        {SITE_CONFIG.contact.phoneRaw ? (
           <a
             href={`tel:${SITE_CONFIG.contact.phoneRaw}`}
             className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold px-3.5 py-2 text-xs shadow-xs transition-all shrink-0 hover:scale-[1.02] active:scale-[0.98]"

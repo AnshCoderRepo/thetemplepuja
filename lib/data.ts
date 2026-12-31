@@ -899,26 +899,16 @@ export const contactInfo = [
   {
     icon: "💬",
     label: "WhatsApp Support",
-    value:
-      SITE_CONFIG.contact.whatsappNumber &&
-      !SITE_CONFIG.contact.whatsappNumber.includes("9621014155")
-        ? SITE_CONFIG.contact.phoneDisplay || "Available on WhatsApp"
-        : "Connect on WhatsApp",
+    value: SITE_CONFIG.contact.phoneDisplay || "Available on WhatsApp",
     href: getWhatsAppUrl(),
   },
   {
     icon: "📞",
     label: "Pooja Helpline",
-    value:
-      SITE_CONFIG.contact.phoneDisplay &&
-      !SITE_CONFIG.contact.phoneDisplay.includes("9621014155")
-        ? SITE_CONFIG.contact.phoneDisplay
-        : "Support via Email & WhatsApp",
-    href:
-      SITE_CONFIG.contact.phoneRaw &&
-      !SITE_CONFIG.contact.phoneRaw.includes("9621014155")
-        ? `tel:${SITE_CONFIG.contact.phoneRaw}`
-        : `mailto:${SITE_CONFIG.contact.email}`,
+    value: SITE_CONFIG.contact.phoneDisplay || "Support via Email & WhatsApp",
+    href: SITE_CONFIG.contact.phoneRaw
+      ? `tel:${SITE_CONFIG.contact.phoneRaw}`
+      : `mailto:${SITE_CONFIG.contact.email}`,
   },
   {
     icon: "✉️",
@@ -953,13 +943,24 @@ export const socialLinks = [
 
 export interface PoojaPackage {
   id?: string;
+  /** Original Master Package ID when copied via "+ Add Existing Package". Absent on manual/legacy packages. */
+  sourcePackageId?: string;
+  /** Origin of this Pooja package snapshot ("master" or "manual"). Defaults to "manual" when omitted on legacy records. */
+  sourceType?: "master" | "manual";
   name: string;
   price: number;
   originalPrice?: number;
   description?: string;
   hindiName?: string;
+  teluguName?: string;
+  tamilName?: string;
   hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
+  features?: string[];
   benefits?: string[];
+  devoteeLimit?: number;
+  badge?: string;
   isPopular?: boolean;
 }
 
