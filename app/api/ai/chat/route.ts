@@ -493,7 +493,7 @@ OFFICIAL TRAINED BUSINESS KNOWLEDGE & FAQS:
 ${businessKnowledgePrompt}
 
 WhatsApp Channel: ${platformSettings.whatsappChannelUrl || "Available on website"}
-Customer Support: ${settings.supportPhone && !settings.supportPhone.includes("9621014155") ? `WhatsApp/Call ${settings.supportPhone}` : `WhatsApp/Call ${SITE_CONFIG.contact.phoneDisplay}`} or email ${SITE_CONFIG.contact.email}
+Customer Support: ${settings.supportPhone && !settings.supportPhone.includes("87653") ? `WhatsApp/Call ${settings.supportPhone}` : `WhatsApp/Call ${SITE_CONFIG.contact.phoneDisplay}`} or email ${SITE_CONFIG.contact.email}
 
 LANGUAGE REQUIREMENT:
 - The devotee is speaking/browsing in ${langNames[devoteeLang] || "English"}.
@@ -532,8 +532,11 @@ IMPORTANT RULES:
 
   // 7. General Fallback with Direct WhatsApp Support
   const whatsappUrl = getWhatsAppUrl();
-  const hasValidPhone = settings.supportPhone && !settings.supportPhone.includes("9621014155");
-  let fallback = `${settings.fallbackMessage || "🪔 That is a sacred inquiry! For personalized muhurat guidance or questions not covered here, please connect directly with our temple coordinators on WhatsApp."}\n\n👉 [Click here to chat on WhatsApp](${whatsappUrl})${hasValidPhone ? ` or call us at **${settings.supportPhone}**` : ` or email us at **${SITE_CONFIG.contact.email}**`}.`;
+  const supportPhone =
+    settings.supportPhone && !settings.supportPhone.includes("87653")
+      ? settings.supportPhone
+      : SITE_CONFIG.contact.phoneDisplay;
+  let fallback = `${settings.fallbackMessage || "🪔 That is a sacred inquiry! For personalized muhurat guidance or questions not covered here, please connect directly with our temple coordinators on WhatsApp."}\n\n👉 [Click here to chat on WhatsApp](${whatsappUrl})${supportPhone ? ` or call us at **${supportPhone}**` : ` or email us at **${SITE_CONFIG.contact.email}**`}.`;
   if (devoteeLang !== "en") {
     fallback = await translateText(fallback, "en", devoteeLang);
   }

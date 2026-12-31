@@ -156,8 +156,8 @@ export default function FloatingWhatsApp() {
           </a>
         </div>
 
-        {/* 2. Direct Call Action (Only if active non-hidden phone number is configured) */}
-        {SITE_CONFIG.contact.phoneRaw && !SITE_CONFIG.contact.phoneRaw.includes("9621014155") ? (
+        {/* 2. Direct Call Action (Only if active phone number is configured) */}
+        {SITE_CONFIG.contact.phoneRaw ? (
           <div className="flex items-center gap-2 sm:gap-3 group">
             <span className="rounded-xl bg-ink/90 backdrop-blur-md px-2.5 py-1 text-[11px] sm:text-xs font-bold text-white shadow-lg transition-transform group-hover:scale-105 border border-white/10">
               Call Helpline

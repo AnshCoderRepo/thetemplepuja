@@ -58,8 +58,7 @@ export default function Contact() {
                   .filter((info) => {
                     if (
                       (info.label === "Pooja Helpline" || info.href.startsWith("tel:")) &&
-                      (!SITE_CONFIG.contact.phoneRaw ||
-                        SITE_CONFIG.contact.phoneRaw.includes("9621014155"))
+                      !SITE_CONFIG.contact.phoneRaw
                     ) {
                       return false;
                     }

@@ -71,6 +71,7 @@ export default function BookingReceipt({ booking, holder }: BookingReceiptProps)
     siteFooter?.phone &&
     !siteFooter.phone.includes("9988776655") &&
     !siteFooter.phone.includes("998877") &&
+    !siteFooter.phone.includes("87653") &&
     !isHiddenPhoneNumber(siteFooter.phone)
       ? siteFooter.phone.trim()
       : "";

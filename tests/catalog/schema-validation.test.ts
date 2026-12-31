@@ -32,10 +32,9 @@ describe("Schema.org — Homepage Structured Data", () => {
     expect(contact.email).toBeDefined();
     expect(contact.contactType).toBe("customer service");
 
-    // Masked phone number requirement: 9621014155 must NOT be exposed
-    if (contact.telephone) {
-      expect(String(contact.telephone)).not.toContain("9621014155");
-    }
+    // Official helpline telephone check
+    expect(String(contact.telephone)).toBe(`+${SITE_CONFIG.contact.countryCode}-${SITE_CONFIG.contact.phoneRaw}`);
+    expect(String(contact.telephone)).toContain("9621014155");
 
     // Social links verification
     const sameAs = org.sameAs as string[];
