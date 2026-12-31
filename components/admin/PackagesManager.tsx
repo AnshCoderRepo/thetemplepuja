@@ -71,6 +71,28 @@ const emptyDraft: PackageDraft = {
   attachedPoojaSlugs: ["all"],
 };
 
+interface MasterPackageItem {
+  _id?: string;
+  id?: string;
+  name: string;
+  hindiName?: string;
+  teluguName?: string;
+  tamilName?: string;
+  price: number;
+  originalPrice?: number;
+  devoteeLimit?: number;
+  badge?: string;
+  description?: string;
+  hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
+  features?: string[];
+  status: "draft" | "active";
+  attachedPoojaSlugs: string[];
+  usageCount?: number;
+  usedByPoojas?: { slug: string; title: string }[];
+}
+
 export default function PackagesManager({
   token,
   onAuthError,
@@ -80,7 +102,7 @@ export default function PackagesManager({
   onAuthError?: () => void;
   onRefresh?: () => void;
 }) {
-  const [packages, setPackages] = useState<any[]>([]);
+  const [packages, setPackages] = useState<MasterPackageItem[]>([]);
   const [availablePoojas, setAvailablePoojas] = useState<{ slug: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -140,7 +162,7 @@ export default function PackagesManager({
     setFeatureInput("");
   };
 
-  const handleOpenEdit = (pkg: any) => {
+  const handleOpenEdit = (pkg: MasterPackageItem) => {
     setDraft({
       _id: pkg._id || pkg.id,
       id: pkg.id || pkg._id,
@@ -264,7 +286,7 @@ export default function PackagesManager({
     if (onRefresh) onRefresh();
   };
 
-  const handleToggleStatus = async (pkg: any) => {
+  const handleToggleStatus = async (pkg: MasterPackageItem) => {
     const nextStatus = pkg.status === "active" ? "draft" : "active";
     const res = await saveAdminPackage(
       {
@@ -291,8 +313,14 @@ export default function PackagesManager({
     }
   };
 
+  const deleteTargetPackage = useMemo(
+    () => packages.find((p) => (p._id || p.id) === deleteConfirmId) || null,
+    [packages, deleteConfirmId]
+  );
+
   const handleDelete = async (id: string) => {
     setSaving(true);
+    setError(null);
     const res = await deleteAdminPackage(id, token);
     setSaving(false);
     setDeleteConfirmId(null);
@@ -393,9 +421,13 @@ export default function PackagesManager({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredPackages.map((pkg) => {
-            const id = pkg._id || pkg.id;
+            const id = String(pkg._id || pkg.id || "");
             const isAll = Array.isArray(pkg.attachedPoojaSlugs) && pkg.attachedPoojaSlugs.includes("all");
             const assignedCount = isAll ? availablePoojas.length : (pkg.attachedPoojaSlugs?.length || 0);
+            const usageCount = typeof pkg.usageCount === "number" ? pkg.usageCount : 0;
+            const usedTitles = Array.isArray(pkg.usedByPoojas)
+              ? pkg.usedByPoojas.map((u) => u.title).join(", ")
+              : "";
 
             return (
               <div
@@ -474,10 +506,20 @@ export default function PackagesManager({
                   )}
                 </div>
 
-                <div className="border-t border-saffron-100/60 pt-3 flex items-center justify-between text-xs">
-                  <span className="rounded-lg bg-saffron-50 px-2.5 py-1 text-[11px] font-bold text-saffron-800">
-                    🪔 {isAll ? "All Pujas" : `${assignedCount} Pujas`}
-                  </span>
+                <div className="border-t border-saffron-100/60 pt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-lg bg-saffron-50 px-2.5 py-1 text-[11px] font-bold text-saffron-800">
+                      🪔 {isAll ? "All Pujas" : `${assignedCount} Pujas`}
+                    </span>
+                    {usageCount > 0 && (
+                      <span
+                        title={usedTitles ? `In use by: ${usedTitles}` : undefined}
+                        className="rounded-lg bg-indigo-50 border border-indigo-200 px-2 py-1 text-[10px] font-bold text-indigo-800"
+                      >
+                        In Use: {usageCount} {usageCount === 1 ? "Pooja" : "Poojas"}
+                      </span>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1.5">
                     <button
@@ -507,30 +549,55 @@ export default function PackagesManager({
       {/* Delete Confirmation Dialog */}
       {deleteConfirmId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
-          <div className="w-full max-w-sm rounded-3xl border border-red-200 bg-white p-6 shadow-2xl space-y-4">
+          <div className="w-full max-w-md rounded-3xl border border-red-200 bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center gap-3 text-red-600">
-              <AlertCircle className="h-6 w-6" />
-              <h3 className="font-bold text-ink text-base">Delete Package</h3>
+              <AlertCircle className="h-6 w-6 shrink-0" />
+              <h3 className="font-bold text-ink text-base">
+                {(deleteTargetPackage?.usageCount || 0) > 0
+                  ? "Package In Use — Deletion Blocked"
+                  : "Delete Package"}
+              </h3>
             </div>
-            <p className="text-xs text-ink-soft leading-relaxed">
-              Are you sure you want to permanently delete this package? Devotees will no longer be able to select it during booking.
-            </p>
+            {(deleteTargetPackage?.usageCount || 0) > 0 ? (
+              <div className="space-y-2 text-xs text-ink-soft leading-relaxed">
+                <p className="font-semibold text-red-700">
+                  This package cannot be deleted because it is being used by{" "}
+                  {deleteTargetPackage?.usageCount}{" "}
+                  {deleteTargetPackage?.usageCount === 1 ? "Pooja" : "Poojas"}. Remove its
+                  associations from those Poojas before deleting it.
+                </p>
+                {Array.isArray(deleteTargetPackage?.usedByPoojas) &&
+                  deleteTargetPackage.usedByPoojas.length > 0 && (
+                    <ul className="rounded-xl border border-red-100 bg-red-50/60 p-2.5 space-y-1 text-[11px] text-ink">
+                      {deleteTargetPackage.usedByPoojas.map((u) => (
+                        <li key={u.slug}>• {u.title} ({u.slug})</li>
+                      ))}
+                    </ul>
+                  )}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-soft leading-relaxed">
+                Are you sure you want to permanently delete this package? Devotees will no longer be able to select it during booking.
+              </p>
+            )}
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setDeleteConfirmId(null)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                Cancel
+                {(deleteTargetPackage?.usageCount || 0) > 0 ? "Close" : "Cancel"}
               </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => handleDelete(deleteConfirmId)}
-                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-soft hover:bg-red-700 disabled:opacity-50 cursor-pointer"
-              >
-                {saving ? "Deleting..." : "Delete Package"}
-              </button>
+              {(deleteTargetPackage?.usageCount || 0) === 0 && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleDelete(deleteConfirmId)}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-soft hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                >
+                  {saving ? "Deleting..." : "Delete Package"}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -804,7 +871,7 @@ export default function PackagesManager({
                       }}
                       className="rounded text-saffron-600"
                     />
-                    <span>Available on All Pujas</span>
+                    <span>Available to Select on All Pujas</span>
                   </label>
                 </div>
 

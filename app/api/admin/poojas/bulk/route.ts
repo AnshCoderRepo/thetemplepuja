@@ -136,7 +136,7 @@ export async function POST(req: NextRequest) {
       }
 
       // ── Build Valid Pooja Entity ──
-      const uniqueSlug = generateUniquePoojaSlug(title, existingPoojas);
+      const uniqueSlug = generateUniquePoojaSlug(title, [...existingPoojas, ...createdPoojas]);
       const generatedId = `pooja-${Date.now()}-${idx}-${Math.random().toString(36).substring(2, 7)}`;
       const cleanImageUrl = registerDataUrl(draft.imageUrl) || draft.imageUrl;
 
@@ -204,12 +204,11 @@ export async function POST(req: NextRequest) {
       };
 
       createdPoojas.push(newPooja);
-      existingPoojas.push(newPooja); // Avoid duplicate slugs among batch items
     });
 
     // ── Save to Persistent Store if any succeeded ──
     if (createdPoojas.length > 0) {
-      await saveCatalogOverrides({ poojas: existingPoojas });
+      await saveCatalogOverrides({ poojas: [...createdPoojas, ...existingPoojas] });
 
       try {
         revalidatePath("/", "layout");

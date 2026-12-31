@@ -41,13 +41,14 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { fetchAdminAddons, fetchCatalog, saveAdminAddon, saveCatalogSection, type EnrichedAddon } from "@/lib/api";
+import { fetchAdminAddons, fetchAdminPackages, fetchCatalog, refreshCatalog, saveAdminAddon, saveCatalogSection, type EnrichedAddon } from "@/lib/api";
 import {
   isDemoSlug,
   isPoojaActive,
   isPoojaInHero,
   isPoojaInHeroCard,
   isPoojaInCatalog,
+  poojas as staticPoojas,
   resolvePoojaTemple,
   isTempleActive,
   getPoojaSchedule,
@@ -57,12 +58,24 @@ import {
   type PoojaPackage,
   type Temple,
 } from "@/lib/data";
+
+const STATIC_POOJA_SLUGS = new Set(staticPoojas.map((p) => p.slug.toLowerCase().trim()));
+const RECENT_CREATED_CUTOFF_MS = Date.parse("2026-12-31T00:00:00.000Z");
 import { duplicatePooja } from "@/lib/pooja-duplicate";
+import { getIndiaDateISO } from "@/lib/puja-sort";
 import { formatINR } from "@/lib/format";
 import { PoojaImage, PoojaImageFallback } from "@/components/common";
 import ConfirmDialog from "./ConfirmDialog";
 import ServiceCardEditModal from "./ServiceCardEditModal";
+import PoojaMasterPackageModal from "./PoojaMasterPackageModal";
 import { BulkPoojaModal } from "./bulk";
+import {
+  createMasterPackageSnapshot,
+  generatePoojaPackageInstanceId,
+  getPoojaPackageFilterOptions,
+  resolveEffectivePackagesForPooja,
+} from "@/lib/package-snapshots";
+import type { StandalonePackage } from "@/lib/persistence";
 import {
   DateInput,
   dateToDaysFromToday,
@@ -206,10 +219,7 @@ const emptyDraft: PoojaDraft = {
   templeSlugs: [],
   chadhavaOptions: ["Contribute to Bhojan for 11 Brahmins"],
   assignedAddonIds: [],
-  packages: [
-    { id: "individual-sankalp", name: "Individual Sankalp", price: 1101, description: "1 Devotee name in Sankalp" },
-    { id: "family-havan-seva", name: "Family Havan Seva", price: 2101, description: "Full family gotra & name sankalp + blessed prasad" },
-  ],
+  packages: [],
   active: true,
   showInHero: false,
   showInHeroCard: false,
@@ -275,7 +285,10 @@ export default function PoojasManager({
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [deityFilter, setDeityFilter] = useState<string>("all");
+  const [packageFilter, setPackageFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("default");
+  const [masterPackages, setMasterPackages] = useState<StandalonePackage[]>([]);
+  const [quickPackageTargetPooja, setQuickPackageTargetPooja] = useState<Pooja | null>(null);
 
   // View Mode: Cards Grid vs Table & Dedicated Card Edit Modal State
   const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
@@ -306,7 +319,16 @@ export default function PoojasManager({
     );
   }, [draft.slug, list, editingSlug]);
   const [newBenefit, setNewBenefit] = useState("");
-  const [newPackage, setNewPackage] = useState<PoojaPackage>({ name: "", price: 501, description: "" });
+  const [newPackage, setNewPackage] = useState<PoojaPackage>({
+    name: "",
+    price: 501,
+    description: "",
+    sourceType: "manual",
+  });
+  const [isMasterPackageModalOpen, setIsMasterPackageModalOpen] = useState(false);
+  const [editingPackageIdx, setEditingPackageIdx] = useState<number | null>(null);
+  const [packageFeatureDraft, setPackageFeatureDraft] = useState("");
+  const [packageStepNotice, setPackageStepNotice] = useState<string | null>(null);
   const [translatingTarget, setTranslatingTarget] = useState<"all" | "title" | "description" | "benefits" | null>(null);
   const isTranslating = translatingTarget !== null;
 
@@ -561,9 +583,9 @@ export default function PoojasManager({
   const [deleteTarget, setDeleteTarget] = useState<Pooja | null>(null);
   const [activeActionMenu, setActiveActionMenu] = useState<string | null>(null);
 
-  // Pagination
+  // Pagination (9 cards / rows per page for even 3x3 desktop grid)
   const [page, setPage] = useState(1);
-  const rowsPerPage = 10;
+  const rowsPerPage = 9;
 
   const [availableAddons, setAvailableAddons] = useState<EnrichedAddon[]>([]);
   const [addonSearch, setAddonSearch] = useState("");
@@ -607,12 +629,18 @@ export default function PoojasManager({
         setList(c.poojas || []);
         const templePool = Array.isArray(c.allTemples) ? c.allTemples : c.temples;
         if (templePool) setTemples(templePool);
+        if (Array.isArray(c.packages)) setMasterPackages(c.packages);
       }
     });
     if (token) {
       fetchAdminAddons(token).then((res) => {
         if (live && res.ok) {
           setAvailableAddons(res.addons);
+        }
+      });
+      fetchAdminPackages(token, { activeOnly: true }).then((res) => {
+        if (live && res.ok) {
+          setMasterPackages(res.packages as StandalonePackage[]);
         }
       });
     }
@@ -626,6 +654,9 @@ export default function PoojasManager({
       if (token) {
         fetchAdminAddons(token).then((res) => {
           if (res.ok) setAvailableAddons(res.addons);
+        });
+        fetchAdminPackages(token, { activeOnly: true }).then((res) => {
+          if (res.ok) setMasterPackages(res.packages as StandalonePackage[]);
         });
       }
     };
@@ -1038,7 +1069,14 @@ export default function PoojasManager({
     setIsDuplicating(false);
     setSourcePoojaTitle("");
     setSlugManuallyEdited(false);
-    setDraft(emptyDraft);
+    setDraft({
+      ...emptyDraft,
+      startDate: getIndiaDateISO() || emptyDraft.startDate,
+    });
+    setEditingPackageIdx(null);
+    setPackageFeatureDraft("");
+    setPackageStepNotice(null);
+    setIsMasterPackageModalOpen(false);
     setCurrentStep(1);
     setError("");
     setIsWizardOpen(true);
@@ -1097,6 +1135,9 @@ export default function PoojasManager({
         ? p.packages.map((pkg) => ({
             ...pkg,
             id: pkg.id || slugify(pkg.name) || `pkg-${Math.random().toString(36).slice(2, 7)}`,
+            sourceType: pkg.sourceType || (pkg.sourcePackageId ? "master" : "manual"),
+            features: pkg.features ? [...pkg.features] : pkg.benefits ? [...pkg.benefits] : undefined,
+            benefits: pkg.benefits ? [...pkg.benefits] : pkg.features ? [...pkg.features] : undefined,
           }))
         : [],
       active: isPoojaActive(p),
@@ -1120,6 +1161,10 @@ export default function PoojasManager({
       samagri: p.samagri ? p.samagri.join("\n") : "",
       faqs: p.faqs ? [...p.faqs] : [],
     });
+    setEditingPackageIdx(null);
+    setPackageFeatureDraft("");
+    setPackageStepNotice(null);
+    setIsMasterPackageModalOpen(false);
     setCurrentStep(1);
     setError("");
     setIsWizardOpen(true);
@@ -1179,6 +1224,7 @@ export default function PoojasManager({
         ? duplicated.packages.map((pkg) => ({
             ...pkg,
             id: pkg.id || slugify(pkg.name) || `pkg-${Math.random().toString(36).slice(2, 7)}`,
+            sourceType: pkg.sourceType || (pkg.sourcePackageId ? "master" : "manual"),
           }))
         : [],
       active: false, // SAFE DEFAULT: Hidden / Draft by default
@@ -1197,6 +1243,10 @@ export default function PoojasManager({
       faqs: duplicated.faqs ? [...duplicated.faqs] : [],
     });
 
+    setEditingPackageIdx(null);
+    setPackageFeatureDraft("");
+    setPackageStepNotice(null);
+    setIsMasterPackageModalOpen(false);
     setCurrentStep(1);
     setError("");
     setIsWizardOpen(true);
@@ -1205,7 +1255,7 @@ export default function PoojasManager({
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const c = await fetchCatalog();
+      const c = await refreshCatalog();
       if (c.poojas) {
         setList(c.poojas);
       }
@@ -1420,10 +1470,23 @@ export default function PoojasManager({
       chadhavaOptions: draft.chadhavaOptions,
       packages:
         draft.packages.length > 0
-          ? draft.packages.map((pkg) => ({
-              ...pkg,
-              id: pkg.id || slugify(pkg.name) || `pkg-${Math.random().toString(36).slice(2, 7)}`,
-            }))
+          ? draft.packages.map((pkg) => {
+              const sourceType: "master" | "manual" =
+                pkg.sourceType === "master" || Boolean(pkg.sourcePackageId) ? "master" : "manual";
+              const features = pkg.features
+                ? pkg.features.filter(Boolean)
+                : pkg.benefits
+                ? pkg.benefits.filter(Boolean)
+                : undefined;
+              return {
+                ...pkg,
+                id: pkg.id || slugify(pkg.name) || `pkg-${Math.random().toString(36).slice(2, 7)}`,
+                sourceType,
+                sourcePackageId: sourceType === "master" ? pkg.sourcePackageId : undefined,
+                features,
+                benefits: features ? [...features] : undefined,
+              };
+            })
           : [],
       active: draft.active,
       showInHero: draft.showInHero,
@@ -1447,8 +1510,16 @@ export default function PoojasManager({
         draft.faqs.filter((f) => f.question.trim() && f.answer.trim()).length > 0
           ? draft.faqs.filter((f) => f.question.trim() && f.answer.trim())
           : undefined,
-      createdAt: isDuplicating ? new Date().toISOString() : undefined,
-      isNew: isDuplicating ? true : undefined,
+      createdAt: editingSlug
+        ? list.find(
+            (p) => p.slug.trim().toLowerCase() === editingSlug.trim().toLowerCase()
+          )?.createdAt
+        : new Date().toISOString(),
+      isNew: editingSlug
+        ? list.find(
+            (p) => p.slug.trim().toLowerCase() === editingSlug.trim().toLowerCase()
+          )?.isNew
+        : true,
     };
 
     if (draft.daysFromToday.trim() && !Number.isNaN(Number(draft.daysFromToday))) {
@@ -1465,7 +1536,7 @@ export default function PoojasManager({
       ? list.map((p) =>
           p.slug.trim().toLowerCase() === editingSlug.trim().toLowerCase() ? pooja : p
         )
-      : [...list, pooja];
+      : [pooja, ...list];
 
     const res = await saveCatalogSection("poojas", next, token);
     setSaving(false);
@@ -1482,6 +1553,9 @@ export default function PoojasManager({
     const wasDuplicating = isDuplicating;
     const duplicatedTitle = pooja.title;
     setList(next);
+    if (!editingSlug) {
+      setPage(1);
+    }
     setIsWizardOpen(false);
     setDraft(emptyDraft);
     setEditingSlug(null);
@@ -1519,12 +1593,26 @@ export default function PoojasManager({
     return Array.from(set);
   }, [list]);
 
+  const effectivePackagesBySlug = useMemo(() => {
+    const map = new Map<string, PoojaPackage[]>();
+    for (const p of list) {
+      map.set(p.slug, resolveEffectivePackagesForPooja(p, masterPackages));
+    }
+    return map;
+  }, [list, masterPackages]);
+
+  const packageFilterOptions = useMemo(
+    () => getPoojaPackageFilterOptions(list, masterPackages),
+    [list, masterPackages]
+  );
+
   const hasActiveFilters = Boolean(
     search.trim() ||
     typeFilter !== "all" ||
     categoryFilter !== "all" ||
     statusFilter !== "all" ||
     deityFilter !== "all" ||
+    packageFilter !== "all" ||
     sortBy !== "default"
   );
 
@@ -1534,6 +1622,7 @@ export default function PoojasManager({
     setCategoryFilter("all");
     setStatusFilter("all");
     setDeityFilter("all");
+    setPackageFilter("all");
     setSortBy("default");
     setPage(1);
   };
@@ -1541,6 +1630,7 @@ export default function PoojasManager({
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     const result = list.filter((p) => {
+      const effectivePkgs = effectivePackagesBySlug.get(p.slug) || [];
       const matchesSearch =
         !q ||
         p.title.toLowerCase().includes(q) ||
@@ -1548,7 +1638,14 @@ export default function PoojasManager({
         p.description.toLowerCase().includes(q) ||
         p.slug.toLowerCase().includes(q) ||
         (p.category && p.category.toLowerCase().includes(q)) ||
-        (p.deities && p.deities.some((d) => d.toLowerCase().includes(q)));
+        (p.deities && p.deities.some((d) => d.toLowerCase().includes(q))) ||
+        effectivePkgs.some(
+          (pkg) =>
+            pkg.name.toLowerCase().includes(q) ||
+            (pkg.hindiName && pkg.hindiName.toLowerCase().includes(q)) ||
+            (pkg.teluguName && pkg.teluguName.toLowerCase().includes(q)) ||
+            (pkg.tamilName && pkg.tamilName.toLowerCase().includes(q))
+        );
 
       const matchesType =
         typeFilter === "all" ||
@@ -1563,13 +1660,17 @@ export default function PoojasManager({
         deityFilter === "all" ||
         (p.deities && p.deities.some((d) => d.toLowerCase().trim() === deityFilter.toLowerCase().trim()));
 
+      const matchesPackage =
+        packageFilter === "all" ||
+        effectivePkgs.some((pkg) => pkg.name.trim().toLowerCase() === packageFilter);
+
       const active = isPoojaActive(p);
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "active" && active) ||
         (statusFilter === "inactive" && !active);
 
-      return matchesSearch && matchesType && matchesCat && matchesDeity && matchesStatus;
+      return matchesSearch && matchesType && matchesCat && matchesDeity && matchesPackage && matchesStatus;
     });
 
     if (sortBy === "name-asc") {
@@ -1580,10 +1681,41 @@ export default function PoojasManager({
       result.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     } else if (sortBy === "price-desc") {
       result.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    } else {
+      const indexMap = new Map<string, number>();
+      list.forEach((item, idx) => indexMap.set(item.slug, idx));
+
+      const getAdminRank = (p: Pooja): [number, number] => {
+        const ts = p.createdAt ? Date.parse(p.createdAt) : NaN;
+        const idx = indexMap.get(p.slug) ?? 0;
+        const isStatic = STATIC_POOJA_SLUGS.has(p.slug.toLowerCase().trim());
+
+        // Tier 0: Newly created items (createdAt >= 2026-12-31) -> newest timestamp first
+        if (Number.isFinite(ts) && ts >= RECENT_CREATED_CUTOFF_MS) {
+          return [0, -ts];
+        }
+        // Tier 1: Legacy custom (non-static) items lacking createdAt -> most recently appended (highest index) first
+        if (!Number.isFinite(ts) && !isStatic) {
+          return [1, -idx];
+        }
+        // Tier 2: Older timestamped items -> newest timestamp first
+        if (Number.isFinite(ts)) {
+          return [2, -ts];
+        }
+        // Tier 3: Built-in static catalog items -> preserve original sequence
+        return [3, idx];
+      };
+
+      result.sort((a, b) => {
+        const [tierA, subA] = getAdminRank(a);
+        const [tierB, subB] = getAdminRank(b);
+        if (tierA !== tierB) return tierA - tierB;
+        return subA - subB;
+      });
     }
 
     return result;
-  }, [list, search, typeFilter, categoryFilter, deityFilter, statusFilter, sortBy]);
+  }, [list, search, typeFilter, categoryFilter, deityFilter, packageFilter, statusFilter, sortBy, effectivePackagesBySlug]);
 
   const activeCount = list.filter((p) => isPoojaActive(p)).length;
   const inactiveCount = list.filter((p) => !isPoojaActive(p)).length;
@@ -3176,44 +3308,109 @@ export default function PoojasManager({
                 {/* ── STEP 7: Packages ── */}
                 {currentStep === 7 && (
                   <div className="space-y-5">
-                    <div>
-                      <h3 className="text-base font-bold text-ink">Packages & Seva Tiers</h3>
-                      <p className="text-xs text-ink-soft">Step 7 of 8 — Individual, Couple, and Family packages</p>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="text-base font-bold text-ink">Packages & Seva Tiers</h3>
+                        <p className="text-xs text-ink-soft">
+                          Step 7 of 8 — Combine master package snapshots with custom manual tiers
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPackageStepNotice(null);
+                          setIsMasterPackageModalOpen(true);
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-saffron-300 bg-gradient-to-r from-amber-50 to-saffron-50 px-4 py-2 text-xs font-bold text-saffron-900 shadow-xs hover:border-saffron-400 hover:bg-saffron-100 transition-colors cursor-pointer shrink-0"
+                      >
+                        <Package className="h-3.5 w-3.5 text-saffron-600" />
+                        <span>+ Add Existing Package</span>
+                      </button>
                     </div>
 
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3.5 rounded-2xl border border-saffron-100 bg-cream/40">
-                        <input
-                          type="text"
-                          value={newPackage.name}
-                          onChange={(e) => setNewPackage({ ...newPackage, name: e.target.value })}
-                          placeholder="Package Name"
-                          className="rounded-lg border border-saffron-200 bg-white px-3 py-1.5 text-xs text-ink focus:outline-none"
-                        />
-                        <input
-                          type="number"
-                          value={newPackage.price}
-                          onChange={(e) => setNewPackage({ ...newPackage, price: Number(e.target.value) || 0 })}
-                          placeholder="Price"
-                          className="rounded-lg border border-saffron-200 bg-white px-3 py-1.5 text-xs text-ink focus:outline-none"
-                        />
+                    {packageStepNotice && (
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-950">
+                        <span>{packageStepNotice}</span>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (!newPackage.name.trim()) return;
-                            const pkgId = slugify(newPackage.name.trim()) || `pkg-${Date.now()}`;
-                            const pkgWithId = {
-                              ...newPackage,
-                              id: newPackage.id || pkgId,
-                              name: newPackage.name.trim(),
-                            };
-                            setDraft({ ...draft, packages: [...draft.packages, pkgWithId] });
-                            setNewPackage({ name: "", price: 501, description: "" });
-                          }}
-                          className="rounded-lg bg-saffron-500 py-1.5 text-xs font-bold text-white hover:bg-saffron-600"
+                          onClick={() => setPackageStepNotice(null)}
+                          className="text-amber-700 hover:text-amber-950 font-bold cursor-pointer"
+                          aria-label="Dismiss package notice"
                         >
-                          + Add Package Tier
+                          ✕
                         </button>
+                      </div>
+                    )}
+
+                    <div className="space-y-4">
+                      {/* Preserved Manual Quick-Add Builder */}
+                      <div className="rounded-2xl border border-saffron-100 bg-cream/40 p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">
+                            Create Manual Package
+                          </span>
+                          <span className="text-[10px] text-ink-soft">
+                            Added directly to this Pooja only
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                          <input
+                            type="text"
+                            value={newPackage.name}
+                            onChange={(e) => setNewPackage({ ...newPackage, name: e.target.value })}
+                            placeholder="Package Name"
+                            className="rounded-lg border border-saffron-200 bg-white px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-saffron-400"
+                          />
+                          <input
+                            type="number"
+                            value={newPackage.price}
+                            onChange={(e) =>
+                              setNewPackage({ ...newPackage, price: Number(e.target.value) || 0 })
+                            }
+                            placeholder="Price (₹)"
+                            className="rounded-lg border border-saffron-200 bg-white px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-saffron-400"
+                          />
+                          <input
+                            type="text"
+                            value={newPackage.description || ""}
+                            onChange={(e) =>
+                              setNewPackage({ ...newPackage, description: e.target.value })
+                            }
+                            placeholder="Short description (optional)"
+                            className="rounded-lg border border-saffron-200 bg-white px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-saffron-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!newPackage.name.trim()) return;
+                              const existingIds = new Set(
+                                draft.packages.map((p) => p.id).filter((id): id is string => Boolean(id))
+                              );
+                              const pkgId = generatePoojaPackageInstanceId(
+                                newPackage.name.trim(),
+                                existingIds
+                              );
+                              const pkgWithId: PoojaPackage = {
+                                ...newPackage,
+                                id: pkgId,
+                                sourceType: "manual",
+                                sourcePackageId: undefined,
+                                name: newPackage.name.trim(),
+                                description: newPackage.description?.trim() || undefined,
+                              };
+                              setDraft({ ...draft, packages: [...draft.packages, pkgWithId] });
+                              setNewPackage({
+                                name: "",
+                                price: 501,
+                                description: "",
+                                sourceType: "manual",
+                              });
+                            }}
+                            className="rounded-lg bg-saffron-500 py-1.5 px-3 text-xs font-bold text-white hover:bg-saffron-600 cursor-pointer"
+                          >
+                            + Add Package Tier
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3221,38 +3418,347 @@ export default function PoojasManager({
                           <div className="col-span-full rounded-2xl border-2 border-dashed border-saffron-200/80 bg-saffron-50/30 p-5 text-center space-y-1">
                             <p className="text-xs font-bold text-ink">No Custom Packages Configured</p>
                             <p className="text-[11px] text-ink-soft">
-                              Devotees will book this puja with the single standard Dakshina ({formatINR(Number(draft.price) || 0)}). Use the fields above if you want to add multi-tier packages (e.g. Basic, Premium, Family).
+                              Devotees will book this puja with the single standard Dakshina ({formatINR(Number(draft.price) || 0)}). Add a manual tier above or click &quot;+ Add Existing Package&quot; to copy from Master Packages.
                             </p>
                           </div>
                         )}
-                        {draft.packages.map((pkg, idx) => (
-                          <div
-                            key={idx}
-                            className="rounded-2xl border border-saffron-100 bg-white p-4 shadow-sm flex flex-col justify-between"
-                          >
-                            <div>
-                              <div className="flex items-center justify-between">
-                                <h4 className="text-xs font-bold text-ink">{pkg.name}</h4>
-                                <span className="font-bold text-saffron-700 text-xs">
-                                  {formatINR(pkg.price)}
-                                </span>
-                              </div>
-                              {pkg.description && (
-                                <p className="text-[11px] text-ink-soft mt-1">{pkg.description}</p>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const next = draft.packages.filter((_, i) => i !== idx);
-                                setDraft({ ...draft, packages: next });
-                              }}
-                              className="mt-3 text-[11px] text-red-500 font-semibold self-end hover:underline"
+                        {draft.packages.map((pkg, idx) => {
+                          const isMaster =
+                            pkg.sourceType === "master" || Boolean(pkg.sourcePackageId);
+                          const isEditingCard = editingPackageIdx === idx;
+                          const pkgFeatures = Array.isArray(pkg.features)
+                            ? pkg.features
+                            : Array.isArray(pkg.benefits)
+                            ? pkg.benefits
+                            : [];
+
+                          const updatePackageAt = (patch: Partial<PoojaPackage>) => {
+                            const next = draft.packages.map((item, i) =>
+                              i === idx ? { ...item, ...patch } : item
+                            );
+                            setDraft({ ...draft, packages: next });
+                          };
+
+                          return (
+                            <div
+                              key={pkg.id || `${pkg.name}-${idx}`}
+                              className={`rounded-2xl border bg-white p-4 shadow-sm flex flex-col justify-between space-y-3 ${
+                                isEditingCard
+                                  ? "col-span-full border-saffron-400 ring-2 ring-saffron-200"
+                                  : "border-saffron-100"
+                              }`}
                             >
-                              Remove Tier
-                            </button>
-                          </div>
-                        ))}
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="space-y-1 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span
+                                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                                          isMaster
+                                            ? "bg-indigo-50 text-indigo-800 border-indigo-200"
+                                            : "bg-amber-50 text-amber-800 border-amber-200"
+                                        }`}
+                                      >
+                                        {isMaster ? "Master Package" : "Manual Package"}
+                                      </span>
+                                      {pkg.badge && (
+                                        <span className="rounded-full bg-saffron-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                          {pkg.badge}
+                                        </span>
+                                      )}
+                                      {pkg.devoteeLimit && (
+                                        <span className="text-[10px] font-semibold text-ink-soft">
+                                          👥 Max {pkg.devoteeLimit}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <h4 className="text-sm font-bold text-ink">{pkg.name}</h4>
+                                    {pkg.hindiName && (
+                                      <p className="text-[11px] font-semibold text-saffron-700">
+                                        {pkg.hindiName}
+                                      </p>
+                                    )}
+                                  </div>
+
+                                  <div className="text-right shrink-0">
+                                    <span className="font-bold text-saffron-700 text-sm block">
+                                      {formatINR(pkg.price)}
+                                    </span>
+                                    {pkg.originalPrice && pkg.originalPrice > pkg.price && (
+                                      <span className="text-[11px] text-ink-soft line-through">
+                                        {formatINR(pkg.originalPrice)}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {pkg.description && !isEditingCard && (
+                                  <p className="text-[11px] text-ink-soft leading-relaxed">
+                                    {pkg.description}
+                                  </p>
+                                )}
+
+                                {pkgFeatures.length > 0 && !isEditingCard && (
+                                  <div className="flex flex-wrap gap-1">
+                                    {pkgFeatures.slice(0, 3).map((feat, fIdx) => (
+                                      <span
+                                        key={fIdx}
+                                        className="rounded-md bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10px] text-emerald-900"
+                                      >
+                                        ✓ {feat}
+                                      </span>
+                                    ))}
+                                    {pkgFeatures.length > 3 && (
+                                      <span className="text-[10px] font-semibold text-saffron-700 px-1">
+                                        +{pkgFeatures.length - 3} more
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Independent Snapshot Inline Editor */}
+                                {isEditingCard && (
+                                  <div className="mt-3 pt-3 border-t border-saffron-100 space-y-3">
+                                    {isMaster && (
+                                      <p className="rounded-xl bg-indigo-50/70 border border-indigo-200 px-3 py-1.5 text-[11px] text-indigo-900">
+                                        Independent Pooja snapshot — changes saved here only apply to this Pooja and will not affect the original Master Package.
+                                      </p>
+                                    )}
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Package Name (English) *
+                                        </label>
+                                        <input
+                                          type="text"
+                                          value={pkg.name}
+                                          onChange={(e) =>
+                                            updatePackageAt({ name: e.target.value })
+                                          }
+                                          className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Hindi Name (Optional)
+                                        </label>
+                                        <input
+                                          type="text"
+                                          value={pkg.hindiName || ""}
+                                          onChange={(e) =>
+                                            updatePackageAt({
+                                              hindiName: e.target.value || undefined,
+                                            })
+                                          }
+                                          className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Price (₹) *
+                                        </label>
+                                        <input
+                                          type="number"
+                                          value={pkg.price}
+                                          onChange={(e) =>
+                                            updatePackageAt({
+                                              price: Math.max(0, Number(e.target.value) || 0),
+                                            })
+                                          }
+                                          className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Original Price (₹)
+                                        </label>
+                                        <input
+                                          type="number"
+                                          value={pkg.originalPrice ?? ""}
+                                          onChange={(e) =>
+                                            updatePackageAt({
+                                              originalPrice: e.target.value
+                                                ? Number(e.target.value)
+                                                : undefined,
+                                            })
+                                          }
+                                          placeholder="Optional"
+                                          className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                      </div>
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Devotee Limit
+                                        </label>
+                                        <select
+                                          value={pkg.devoteeLimit || 1}
+                                          onChange={(e) =>
+                                            updatePackageAt({
+                                              devoteeLimit: Number(e.target.value) || 1,
+                                            })
+                                          }
+                                          className="w-full rounded-lg border border-saffron-200 px-2.5 py-1.5 text-xs text-ink bg-white"
+                                        >
+                                          <option value={1}>1 Devotee</option>
+                                          <option value={2}>2 Devotees</option>
+                                          <option value={3}>3 Devotees</option>
+                                          <option value={4}>4 Devotees</option>
+                                          <option value={5}>5 Devotees</option>
+                                          <option value={8}>8 Devotees</option>
+                                        </select>
+                                      </div>
+                                      <div>
+                                        <label className="block text-[11px] font-bold text-ink mb-1">
+                                          Badge
+                                        </label>
+                                        <input
+                                          type="text"
+                                          value={pkg.badge || ""}
+                                          onChange={(e) =>
+                                            updatePackageAt({
+                                              badge: e.target.value || undefined,
+                                            })
+                                          }
+                                          placeholder="Popular / Best Value"
+                                          className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                      </div>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[11px] font-bold text-ink mb-1">
+                                        Description
+                                      </label>
+                                      <textarea
+                                        rows={2}
+                                        value={pkg.description || ""}
+                                        onChange={(e) =>
+                                          updatePackageAt({
+                                            description: e.target.value || undefined,
+                                          })
+                                        }
+                                        className="w-full rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                      />
+                                    </div>
+
+                                    {/* Pooja-Specific Features Editor */}
+                                    <div className="space-y-1.5">
+                                      <label className="block text-[11px] font-bold text-ink">
+                                        Features & Benefits (Pooja-Specific)
+                                      </label>
+                                      <div className="flex gap-2">
+                                        <input
+                                          type="text"
+                                          value={packageFeatureDraft}
+                                          onChange={(e) => setPackageFeatureDraft(e.target.value)}
+                                          onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                              e.preventDefault();
+                                              const val = packageFeatureDraft.trim();
+                                              if (!val) return;
+                                              const nextFeats = [...pkgFeatures, val];
+                                              updatePackageAt({
+                                                features: nextFeats,
+                                                benefits: nextFeats,
+                                              });
+                                              setPackageFeatureDraft("");
+                                            }
+                                          }}
+                                          placeholder="Add feature bullet..."
+                                          className="flex-1 rounded-lg border border-saffron-200 px-3 py-1.5 text-xs text-ink"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const val = packageFeatureDraft.trim();
+                                            if (!val) return;
+                                            const nextFeats = [...pkgFeatures, val];
+                                            updatePackageAt({
+                                              features: nextFeats,
+                                              benefits: nextFeats,
+                                            });
+                                            setPackageFeatureDraft("");
+                                          }}
+                                          className="rounded-lg bg-saffron-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-saffron-600 cursor-pointer"
+                                        >
+                                          + Add
+                                        </button>
+                                      </div>
+                                      {pkgFeatures.length > 0 && (
+                                        <div className="space-y-1 max-h-32 overflow-y-auto pt-1">
+                                          {pkgFeatures.map((feat, fIdx) => (
+                                            <div
+                                              key={fIdx}
+                                              className="flex items-center justify-between rounded-lg border border-saffron-100 bg-amber-50/40 px-2.5 py-1 text-[11px] text-ink"
+                                            >
+                                              <span className="truncate">✓ {feat}</span>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  const nextFeats = pkgFeatures.filter(
+                                                    (_, j) => j !== fIdx
+                                                  );
+                                                  updatePackageAt({
+                                                    features: nextFeats,
+                                                    benefits: nextFeats,
+                                                  });
+                                                }}
+                                                className="text-red-500 hover:text-red-700 font-bold ml-2 cursor-pointer"
+                                              >
+                                                ✕
+                                              </button>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(pkg.isPopular)}
+                                        onChange={(e) =>
+                                          updatePackageAt({ isPopular: e.target.checked })
+                                        }
+                                        className="rounded text-saffron-600"
+                                      />
+                                      <span>Highlight as Popular Package</span>
+                                    </label>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 pt-2 border-t border-saffron-100/70">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPackageFeatureDraft("");
+                                    setEditingPackageIdx(isEditingCard ? null : idx);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold text-saffron-700 hover:text-saffron-900 cursor-pointer"
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  <span>{isEditingCard ? "Done Editing" : "Customize Details"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (editingPackageIdx === idx) setEditingPackageIdx(null);
+                                    const next = draft.packages.filter((_, i) => i !== idx);
+                                    setDraft({ ...draft, packages: next });
+                                  }}
+                                  className="text-[11px] text-red-500 font-semibold hover:underline cursor-pointer"
+                                >
+                                  Remove Tier
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
@@ -3461,6 +3967,66 @@ export default function PoojasManager({
               </div>
             </div>
           </div>
+
+          <PoojaMasterPackageModal
+            isOpen={isMasterPackageModalOpen}
+            token={token}
+            poojaSlug={draft.slug}
+            poojaTitle={draft.title}
+            existingSourcePackageIds={
+              new Set(
+                draft.packages
+                  .map((p) => p.sourcePackageId)
+                  .filter((id): id is string => Boolean(id))
+              )
+            }
+            onClose={() => setIsMasterPackageModalOpen(false)}
+            onAuthError={onAuthError}
+            onSelectPackages={(selected: StandalonePackage[]) => {
+              const existingIds = new Set(
+                draft.packages.map((p) => p.id).filter((id): id is string => Boolean(id))
+              );
+              const existingMasterIds = new Set(
+                draft.packages
+                  .map((p) => p.sourcePackageId)
+                  .filter((id): id is string => Boolean(id))
+              );
+              const added: PoojaPackage[] = [];
+              const skippedNames: string[] = [];
+
+              for (const master of selected) {
+                const masterId = String(master.id || master._id || "").trim();
+                if (!masterId) continue;
+                if (existingMasterIds.has(masterId)) {
+                  skippedNames.push(master.name);
+                  continue;
+                }
+                const snap = createMasterPackageSnapshot(master, undefined, existingIds);
+                if (snap.id) existingIds.add(snap.id);
+                existingMasterIds.add(masterId);
+                added.push(snap);
+              }
+
+              if (added.length > 0) {
+                setDraft((prev) => ({
+                  ...prev,
+                  packages: [...prev.packages, ...added],
+                }));
+                setEditingPackageIdx(draft.packages.length);
+                setPackageFeatureDraft("");
+              }
+
+              if (skippedNames.length > 0) {
+                setPackageStepNotice(
+                  `Skipped duplicate master ${
+                    skippedNames.length === 1 ? "package" : "packages"
+                  }: ${skippedNames.join(", ")}. Each master package can only be added once per Pooja.`
+                );
+              } else if (added.length > 0) {
+                setPackageStepNotice(null);
+              }
+            }}
+          />
         </div>
       ) : (
         /* ────────────────── CATALOG TABLE VIEW (Matching Screenshot 1) ────────────────── */
@@ -3613,7 +4179,7 @@ export default function PoojasManager({
                   type="text"
                   value={search}
                   onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                  placeholder="Search pujas by name, deity, category, benefits or slug..."
+                  placeholder="Search pujas or packages by name, deity, category, benefits or slug..."
                   className="w-full pl-10 pr-9 py-2.5 text-xs rounded-2xl border border-saffron-200 bg-cream/30 text-ink placeholder:text-ink-soft/50 focus:border-saffron-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-saffron-100 transition-all font-medium"
                 />
                 {search && (
@@ -3776,6 +4342,31 @@ export default function PoojasManager({
                     ))}
                   </select>
                 </div>
+
+                {/* Dynamic Package Dropdown */}
+                {packageFilterOptions.length > 0 && (
+                  <div className="relative">
+                    <select
+                      value={packageFilter}
+                      onChange={(e) => {
+                        setPackageFilter(e.target.value);
+                        setPage(1);
+                      }}
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold focus:outline-none transition-all shadow-xs ${
+                        packageFilter !== "all"
+                          ? "border-indigo-500 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-400 font-bold"
+                          : "border-saffron-200 bg-white text-ink-soft hover:border-saffron-400"
+                      }`}
+                    >
+                      <option value="all">📦 All Packages</option>
+                      {packageFilterOptions.map((opt) => (
+                        <option key={opt.key} value={opt.key}>
+                          📦 {opt.name} ({opt.count})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Reset Filters Action Button */}
@@ -3833,6 +4424,14 @@ export default function PoojasManager({
                   <span className="inline-flex items-center gap-1 rounded-lg bg-purple-100/80 px-2 py-0.5 text-xs font-semibold text-purple-900">
                     Deity: {deityFilter}
                     <button type="button" onClick={() => { setDeityFilter("all"); setPage(1); }}>
+                      <X className="h-3 w-3 hover:text-red-600" />
+                    </button>
+                  </span>
+                )}
+                {packageFilter !== "all" && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-100/80 px-2 py-0.5 text-xs font-semibold text-indigo-900">
+                    Package: {packageFilterOptions.find((o) => o.key === packageFilter)?.name || packageFilter}
+                    <button type="button" onClick={() => { setPackageFilter("all"); setPage(1); }}>
                       <X className="h-3 w-3 hover:text-red-600" />
                     </button>
                   </span>
@@ -4008,6 +4607,47 @@ export default function PoojasManager({
                               )}
                             </div>
                           </div>
+
+                          {/* Assigned & Master Packages Preview */}
+                          {(() => {
+                            const effectivePkgs = effectivePackagesBySlug.get(pooja.slug) || [];
+                            return (
+                              <div className="rounded-xl bg-indigo-50/50 p-2.5 border border-indigo-100 text-[11px] space-y-1.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-[10px] uppercase tracking-wider text-indigo-900">
+                                    Packages ({effectivePkgs.length})
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setQuickPackageTargetPooja(pooja)}
+                                    className="inline-flex items-center gap-1 rounded-md bg-white border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-800 hover:bg-indigo-100 transition-colors cursor-pointer"
+                                  >
+                                    <Plus className="h-2.5 w-2.5" />
+                                    <span>Assign Package</span>
+                                  </button>
+                                </div>
+                                {effectivePkgs.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1">
+                                    {effectivePkgs.slice(0, 3).map((pkg, pIdx) => (
+                                      <span
+                                        key={pkg.id || pIdx}
+                                        className="rounded-md bg-white border border-indigo-200/80 px-1.5 py-0.5 text-[10px] font-semibold text-ink"
+                                      >
+                                        {pkg.name} • {formatINR(pkg.price)}
+                                      </span>
+                                    ))}
+                                    {effectivePkgs.length > 3 && (
+                                      <span className="text-[10px] font-semibold text-indigo-700 px-1">
+                                        +{effectivePkgs.length - 3} more
+                                      </span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <p className="text-[10px] text-ink-soft">No packages selected yet</p>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           {/* CTA Info Preview */}
                           <div className="rounded-xl bg-saffron-50/70 p-2.5 border border-saffron-100 text-[11px] space-y-0.5">
@@ -4229,6 +4869,23 @@ export default function PoojasManager({
                               <div className="text-[10px] text-ink-soft">
                                 {pooja.bestMuhurat || "Auspicious"}
                               </div>
+                              {(effectivePackagesBySlug.get(pooja.slug)?.length || 0) > 0 && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {(effectivePackagesBySlug.get(pooja.slug) || []).slice(0, 2).map((pkg, pIdx) => (
+                                    <span
+                                      key={pkg.id || pIdx}
+                                      className="rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-800"
+                                    >
+                                      {pkg.name} ({formatINR(pkg.price)})
+                                    </span>
+                                  ))}
+                                  {(effectivePackagesBySlug.get(pooja.slug)?.length || 0) > 2 && (
+                                    <span className="text-[9px] font-semibold text-indigo-700">
+                                      +{(effectivePackagesBySlug.get(pooja.slug)?.length || 0) - 2}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="px-4 py-3.5 text-right relative">
                               <div className="flex items-center justify-end gap-1.5">
@@ -4251,6 +4908,16 @@ export default function PoojasManager({
                                   aria-label={`Duplicate ${pooja.title}`}
                                 >
                                   <Copy className="h-3.5 w-3.5" />
+                                </button>
+                                {/* Quick Assign Master Packages Button */}
+                                <button
+                                  type="button"
+                                  onClick={() => setQuickPackageTargetPooja(pooja)}
+                                  className="p-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
+                                  title="Select & Assign Master Packages to this Puja"
+                                  aria-label={`Assign Packages to ${pooja.title}`}
+                                >
+                                  <Package className="h-3.5 w-3.5" />
                                 </button>
                                 {/* Full Wizard Button */}
                                 <button
@@ -4334,6 +5001,68 @@ export default function PoojasManager({
         onCancel={() => setDeleteTarget(null)}
       />
 
+      {/* Quick Master Package Selector from Catalog List */}
+      <PoojaMasterPackageModal
+        isOpen={Boolean(quickPackageTargetPooja)}
+        token={token}
+        poojaSlug={quickPackageTargetPooja?.slug || ""}
+        poojaTitle={quickPackageTargetPooja?.title || ""}
+        existingSourcePackageIds={
+          new Set(
+            (quickPackageTargetPooja?.packages || [])
+              .map((p) => p.sourcePackageId)
+              .filter((id): id is string => Boolean(id))
+          )
+        }
+        onClose={() => setQuickPackageTargetPooja(null)}
+        onAuthError={onAuthError}
+        onSelectPackages={async (selected: StandalonePackage[]) => {
+          if (!quickPackageTargetPooja || selected.length === 0) return;
+          const existingPkgs = Array.isArray(quickPackageTargetPooja.packages)
+            ? quickPackageTargetPooja.packages
+            : [];
+          const existingIds = new Set(
+            existingPkgs.map((p) => p.id).filter((id): id is string => Boolean(id))
+          );
+          const existingMasterIds = new Set(
+            existingPkgs.map((p) => p.sourcePackageId).filter((id): id is string => Boolean(id))
+          );
+
+          const added: PoojaPackage[] = [];
+          for (const master of selected) {
+            const masterId = String(master.id || master._id || "").trim();
+            if (!masterId || existingMasterIds.has(masterId)) continue;
+            const snap = createMasterPackageSnapshot(master, undefined, existingIds);
+            if (snap.id) existingIds.add(snap.id);
+            existingMasterIds.add(masterId);
+            added.push(snap);
+          }
+
+          if (added.length === 0) return;
+
+          const updatedList = list.map((item) =>
+            item.slug === quickPackageTargetPooja.slug
+              ? { ...item, packages: [...existingPkgs, ...added] }
+              : item
+          );
+
+          const res = await saveCatalogSection("poojas", updatedList, token);
+          if (!res.ok) {
+            if (res.status === 401) {
+              onAuthError();
+              return;
+            }
+            setError(res.error || "Failed to assign selected packages.");
+            return;
+          }
+          setList(updatedList);
+          setQuickPackageTargetPooja(null);
+          showNotification(
+            `Assigned ${added.length} master ${added.length === 1 ? "package" : "packages"} to "${quickPackageTargetPooja.title}"!`
+          );
+        }}
+      />
+
       {/* Bulk Puja Creation Modal */}
       <BulkPoojaModal
         isOpen={bulkModalOpen}
@@ -4343,7 +5072,8 @@ export default function PoojasManager({
         categories={dynamicCategories}
         initialMode={bulkModalMode}
         onSuccess={() => {
-          handleRefresh();
+          setPage(1);
+          void handleRefresh();
           setSuccess("Bulk Puja operation completed successfully.");
         }}
       />

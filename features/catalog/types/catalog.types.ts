@@ -10,6 +10,7 @@ import type {
 } from "@/lib/data";
 import type { PlatformSettings } from "@/lib/chatbot-types";
 import type { SiteContent } from "@/lib/cms-types";
+import type { StandalonePackage } from "@/lib/persistence";
 
 export interface ResolvedCatalog {
   poojas: Pooja[];
@@ -19,6 +20,7 @@ export interface ResolvedCatalog {
   poojaDates: PoojaDate[];
   temples: Temple[];
   allTemples?: Temple[];
+  packages?: StandalonePackage[];
   platformSettings?: PlatformSettings;
   siteContent?: SiteContent;
   testimonials?: Testimonial[];

@@ -943,13 +943,24 @@ export const socialLinks = [
 
 export interface PoojaPackage {
   id?: string;
+  /** Original Master Package ID when copied via "+ Add Existing Package". Absent on manual/legacy packages. */
+  sourcePackageId?: string;
+  /** Origin of this Pooja package snapshot ("master" or "manual"). Defaults to "manual" when omitted on legacy records. */
+  sourceType?: "master" | "manual";
   name: string;
   price: number;
   originalPrice?: number;
   description?: string;
   hindiName?: string;
+  teluguName?: string;
+  tamilName?: string;
   hindiDescription?: string;
+  teluguDescription?: string;
+  tamilDescription?: string;
+  features?: string[];
   benefits?: string[];
+  devoteeLimit?: number;
+  badge?: string;
   isPopular?: boolean;
 }
 

@@ -52,6 +52,7 @@ import type {
 
 import type { FaqItem } from "./data";
 import type { SiteContent } from "./cms-types";
+import type { StandalonePackage } from "./persistence";
 
 export interface ResolvedCatalog {
   poojas: Pooja[];
@@ -61,6 +62,7 @@ export interface ResolvedCatalog {
   poojaDates: PoojaDate[];
   temples: Temple[];
   allTemples?: Temple[];
+  packages?: StandalonePackage[];
   blogs?: BlogPost[];
   testimonials?: Testimonial[];
   chatbotKnowledge?: ChatbotKnowledgeEntry[];
@@ -150,6 +152,7 @@ export function fetchCatalog(): Promise<ResolvedCatalog> {
             poojaDates: body.poojaDates ?? [],
             temples: body.temples ?? getCatalogTemples(),
             allTemples: body.allTemples ?? body.temples ?? getCatalogTemples(),
+            packages: Array.isArray(body.packages) ? body.packages : [],
             blogs: body.blogs ?? getCatalogBlogs(),
             testimonials: body.testimonials ?? getCatalogTestimonials(),
             faqs: body.faqs ?? getCatalogFaqs(),
@@ -172,6 +175,7 @@ export function fetchCatalog(): Promise<ResolvedCatalog> {
           coupons: getCatalogCoupons(),
           poojaDates: getCatalogPoojaDates(),
           temples: getCatalogTemples(),
+          packages: [],
           blogs: getCatalogBlogs(),
           testimonials: getCatalogTestimonials(),
           faqs: getCatalogFaqs(),
@@ -1406,7 +1410,10 @@ export async function fetchPujaPackages(poojaSlug?: string): Promise<{
   }
 }
 
-export async function fetchAdminPackages(token: string): Promise<{
+export async function fetchAdminPackages(
+  token: string,
+  options?: { poojaSlug?: string; activeOnly?: boolean }
+): Promise<{
   ok: boolean;
   status?: number;
   packages: any[];
@@ -1414,7 +1421,11 @@ export async function fetchAdminPackages(token: string): Promise<{
   error?: string;
 }> {
   try {
-    const res = await fetch("/api/admin/packages", {
+    const params = new URLSearchParams();
+    if (options?.poojaSlug !== undefined) params.set("poojaSlug", options.poojaSlug);
+    if (options?.activeOnly) params.set("activeOnly", "1");
+    const qs = params.toString();
+    const res = await fetch(qs ? `/api/admin/packages?${qs}` : "/api/admin/packages", {
       cache: "no-store",
       headers: adminAuthHeaders(token),
     });
@@ -1466,7 +1477,13 @@ export async function saveAdminPackage(
 export async function deleteAdminPackage(
   id: string,
   token: string
-): Promise<{ ok: boolean; status?: number; error?: string }> {
+): Promise<{
+  ok: boolean;
+  status?: number;
+  error?: string;
+  usageCount?: number;
+  usedByPoojas?: { slug: string; title: string }[];
+}> {
   try {
     const res = await fetch(`/api/admin/packages?id=${encodeURIComponent(id)}`, {
       method: "DELETE",
@@ -1478,6 +1495,8 @@ export async function deleteAdminPackage(
         ok: false,
         status: res.status,
         error: data.error || "Failed to delete package",
+        usageCount: typeof data.usageCount === "number" ? data.usageCount : undefined,
+        usedByPoojas: Array.isArray(data.usedByPoojas) ? data.usedByPoojas : undefined,
       };
     }
     return { ok: true, status: res.status };

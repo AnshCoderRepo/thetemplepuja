@@ -12,6 +12,7 @@ import {
   saveCatalogOverrides,
   type CatalogOverrideSection,
 } from "@/lib/server-store";
+import { normalizePoojaSlug, validateAndSanitizePoojaPackages } from "@/lib/package-snapshots";
 import { broadcastRealtime } from "@/lib/realtime";
 
 export const dynamic = "force-dynamic";
@@ -236,34 +237,62 @@ export async function POST(req: NextRequest) {
     if (body[s] !== undefined) overrides[s] = body[s];
   }
 
-  // Validate and sanitize poojas (Enforcing Temple Puja vs Home Puja business logic)
+  // Validate and sanitize poojas (Enforcing Temple Puja vs Home Puja & Master Package Snapshot rules)
   if (Array.isArray(overrides.poojas)) {
     const currentCatalog = await getResolvedCatalog();
     const currentTemples = Array.isArray(overrides.temples)
       ? (overrides.temples as Temple[])
       : currentCatalog.temples;
+    const masterPackages = await getStandalonePackages();
+    const existingBySlug = new Map<string, Pooja>();
+    for (const ep of currentCatalog.poojas || []) {
+      existingBySlug.set(normalizePoojaSlug(ep.slug), ep);
+    }
 
-    overrides.poojas = (overrides.poojas as Pooja[]).map((p) => {
+    const newlyCreatedPoojas: Pooja[] = [];
+    const existingSanitizedPoojas: Pooja[] = [];
+    for (const p of overrides.poojas as Pooja[]) {
       const isHome = p.type === "home";
       const sanitizedType: "temple" | "home" = isHome ? "home" : "temple";
-      const sanitizedPackages = Array.isArray(p.packages)
-        ? p.packages.map((pkg) => ({
-            ...pkg,
-            id: pkg.id || pkg.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-          }))
-        : undefined;
+      const existingPooja = existingBySlug.get(normalizePoojaSlug(p.slug));
+      const isBrandNew = !existingPooja && existingBySlug.size > 0;
+      const resolvedCreatedAt = existingPooja
+        ? (p.createdAt || existingPooja.createdAt)
+        : (p.createdAt || new Date().toISOString());
+
+      let sanitizedPackages = undefined;
+      if (Array.isArray(p.packages)) {
+        const pkgRes = validateAndSanitizePoojaPackages({
+          poojaTitle: p.title || p.slug || "Untitled Pooja",
+          poojaSlug: p.slug || "",
+          incomingPackages: p.packages,
+          existingPackages: existingPooja?.packages || [],
+          masterPackages,
+        });
+        if (!pkgRes.ok) {
+          return NextResponse.json(
+            { ok: false, error: pkgRes.error },
+            { status: 400 }
+          );
+        }
+        sanitizedPackages = pkgRes.packages;
+      }
 
       if (isHome) {
         // Home Puja: In-person doorstep visit, MUST NOT have temple associations
-        return {
+        const homeRecord: Pooja = {
           ...p,
           type: sanitizedType,
+          createdAt: resolvedCreatedAt,
           packages: sanitizedPackages,
           templeId: undefined,
           templeSlug: undefined,
           templeName: undefined,
           templeSlugs: [],
         };
+        if (isBrandNew) newlyCreatedPoojas.push(homeRecord);
+        else existingSanitizedPoojas.push(homeRecord);
+        continue;
       }
 
       // Temple Puja: validate temple reference against active Temple Management
@@ -295,10 +324,11 @@ export async function POST(req: NextRequest) {
 
       const cleanImageUrl = registerDataUrl(p.imageUrl) || p.imageUrl;
 
-      return {
+      const templeRecord: Pooja = {
         ...p,
         imageUrl: cleanImageUrl,
         type: sanitizedType,
+        createdAt: resolvedCreatedAt,
         packages: sanitizedPackages,
         templeId: resolvedTempleId || undefined,
         templeSlug: resolvedTempleSlug || undefined,
@@ -309,7 +339,10 @@ export async function POST(req: NextRequest) {
           ? p.templeSlugs.filter(Boolean)
           : undefined,
       };
-    });
+      if (isBrandNew) newlyCreatedPoojas.push(templeRecord);
+      else existingSanitizedPoojas.push(templeRecord);
+    }
+    overrides.poojas = [...newlyCreatedPoojas, ...existingSanitizedPoojas];
   }
 
   // Validate and sanitize temples if provided

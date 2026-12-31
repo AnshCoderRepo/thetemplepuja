@@ -8,8 +8,13 @@ import {
   activePoojas,
   getLocalizedPoojaDescription,
   getLocalizedPoojaTitle,
+  type PoojaPackage,
 } from "@/lib/data";
-import { sortPoojasChronologically } from "@/lib/puja-sort";
+import {
+  getPoojaPackageFilterOptions,
+  resolveEffectivePackagesForPooja,
+} from "@/lib/package-snapshots";
+import { sortPoojasNewestFirstThenChronological } from "@/lib/puja-sort";
 import { useI18n } from "@/components/providers";
 import { useCatalog } from "../hooks/useCatalog";
 import PoojaCard from "./PoojaCard";
@@ -29,7 +34,7 @@ export default function PoojaCatalog({
   showViewAll = false,
   viewAllHref = "/book",
 }: PoojaCatalogProps) {
-  const { poojas, temples, loaded } = useCatalog();
+  const { poojas, temples, packages: masterPackages, loaded } = useCatalog();
   const { locale } = useI18n();
   // Filter active poojas configured to appear in the public catalog (safe default true)
   const list = activePoojas(poojas).filter((p) => p.showInCatalog !== false);
@@ -38,7 +43,21 @@ export default function PoojaCatalog({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedType, setSelectedType] = useState<"all" | "temple" | "home">("all");
   const [selectedDeity, setSelectedDeity] = useState<string>("all");
+  const [selectedPackage, setSelectedPackage] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("recommended");
+
+  const effectivePackagesBySlug = useMemo(() => {
+    const map = new Map<string, PoojaPackage[]>();
+    list.forEach((p) => {
+      map.set(p.slug, resolveEffectivePackagesForPooja(p, masterPackages));
+    });
+    return map;
+  }, [list, masterPackages]);
+
+  const packageOptions = useMemo(
+    () => getPoojaPackageFilterOptions(list, masterPackages),
+    [list, masterPackages]
+  );
 
   // Dynamic categories with live counts from active catalog
   const categories = useMemo(() => {
@@ -85,6 +104,7 @@ export default function PoojaCatalog({
     selectedCategory !== "all" ||
     selectedType !== "all" ||
     selectedDeity !== "all" ||
+    selectedPackage !== "all" ||
     sortBy !== "recommended"
   );
 
@@ -93,6 +113,7 @@ export default function PoojaCatalog({
     setSelectedCategory("all");
     setSelectedType("all");
     setSelectedDeity("all");
+    setSelectedPackage("all");
     setSortBy("recommended");
   };
 
@@ -101,6 +122,7 @@ export default function PoojaCatalog({
     const result = list.filter((p) => {
       const locTitle = getLocalizedPoojaTitle(p, locale).toLowerCase();
       const locDesc = getLocalizedPoojaDescription(p, locale).toLowerCase();
+      const effectivePkgs = effectivePackagesBySlug.get(p.slug) || [];
 
       const matchesSearch =
         !q ||
@@ -110,7 +132,15 @@ export default function PoojaCatalog({
         p.hindiTitle.toLowerCase().includes(q) ||
         (p.slug && p.slug.toLowerCase().includes(q)) ||
         (p.deities && p.deities.some((d) => d.toLowerCase().includes(q))) ||
-        (p.category && p.category.toLowerCase().includes(q));
+        (p.category && p.category.toLowerCase().includes(q)) ||
+        effectivePkgs.some(
+          (pkg) =>
+            pkg.name.toLowerCase().includes(q) ||
+            (pkg.hindiName && pkg.hindiName.toLowerCase().includes(q)) ||
+            (pkg.teluguName && pkg.teluguName.toLowerCase().includes(q)) ||
+            (pkg.tamilName && pkg.tamilName.toLowerCase().includes(q)) ||
+            (pkg.description && pkg.description.toLowerCase().includes(q))
+        );
 
       const matchesCategory =
         selectedCategory === "all" ||
@@ -125,7 +155,11 @@ export default function PoojaCatalog({
         selectedDeity === "all" ||
         (p.deities && p.deities.some((d) => d.toLowerCase().trim() === selectedDeity.toLowerCase().trim()));
 
-      return matchesSearch && matchesCategory && matchesType && matchesDeity;
+      const matchesPackage =
+        selectedPackage === "all" ||
+        effectivePkgs.some((pkg) => pkg.name.trim().toLowerCase() === selectedPackage);
+
+      return matchesSearch && matchesCategory && matchesType && matchesDeity && matchesPackage;
     });
 
     if (sortBy === "price-asc") {
@@ -139,9 +173,9 @@ export default function PoojaCatalog({
       return result;
     }
 
-    // Default & "recommended": Sort chronologically by upcoming date and time (today first, tomorrow next, later dates in ascending order, same-day sorted by start time)
-    return sortPoojasChronologically(result);
-  }, [list, search, selectedCategory, selectedType, selectedDeity, sortBy, locale]);
+    // Default & "recommended": Show newly created pujas first (newest createdAt first), then chronologically sorted pujas
+    return sortPoojasNewestFirstThenChronological(result);
+  }, [list, search, selectedCategory, selectedType, selectedDeity, selectedPackage, sortBy, locale, effectivePackagesBySlug]);
 
   // When filters are active, do not cap by homepage limit so devotee sees complete results
   const displayedPoojas = limit && !hasActiveFilters ? filteredPoojas.slice(0, limit) : filteredPoojas;
@@ -167,6 +201,9 @@ export default function PoojaCatalog({
         selectedDeity={selectedDeity}
         onDeityChange={setSelectedDeity}
         deities={deities}
+        selectedPackage={selectedPackage}
+        onPackageChange={setSelectedPackage}
+        packages={packageOptions}
         sortBy={sortBy}
         onSortChange={setSortBy}
         totalCount={list.length}
@@ -241,7 +278,12 @@ export default function PoojaCatalog({
                 delay={Math.min(index * 50, 300)}
                 initialVisible={index < 4}
               >
-                <PoojaCard pooja={pooja} temples={temples} />
+                <PoojaCard
+                  pooja={pooja}
+                  temples={temples}
+                  packages={effectivePackagesBySlug.get(pooja.slug)}
+                  highlightedPackageKey={selectedPackage !== "all" ? selectedPackage : undefined}
+                />
               </Reveal>
             ))}
           </div>

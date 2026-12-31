@@ -24,6 +24,14 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
   const { locale } = useI18n();
   const { openBooking } = useBookingModal();
   const [dynamicPackages, setDynamicPackages] = useState<PoojaPackageItem[]>([]);
+  const [preselectedPkgKey, setPreselectedPkgKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const param = new URLSearchParams(window.location.search).get("package");
+      if (param) setPreselectedPkgKey(param.trim().toLowerCase());
+    }
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -76,10 +84,29 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
         {packagesToDisplay.map((pkg, idx) => {
-          const isFeatured = pkg.isPopular || pkg.badge === "Popular" || (!hasCustomPackages && idx === 1);
-          const pkgName = locale === "hi" && pkg.hindiName ? pkg.hindiName : pkg.name;
+          const pkgTierKey = getPackageTierId(pkg);
+          const isPreselected = Boolean(preselectedPkgKey && pkgTierKey === preselectedPkgKey);
+          const isFeatured =
+            isPreselected ||
+            pkg.isPopular ||
+            pkg.badge === "Popular" ||
+            (!hasCustomPackages && idx === 1);
+          const pkgName =
+            locale === "hi" && pkg.hindiName
+              ? pkg.hindiName
+              : locale === "te" && pkg.teluguName
+              ? pkg.teluguName
+              : locale === "ta" && pkg.tamilName
+              ? pkg.tamilName
+              : pkg.name;
           const pkgDesc =
-            locale === "hi" && pkg.hindiDescription ? pkg.hindiDescription : pkg.description;
+            locale === "hi" && pkg.hindiDescription
+              ? pkg.hindiDescription
+              : locale === "te" && pkg.teluguDescription
+              ? pkg.teluguDescription
+              : locale === "ta" && pkg.tamilDescription
+              ? pkg.tamilDescription
+              : pkg.description;
           const rawBenefits = pkg.benefits || pkg.features;
           const pkgBenefits = rawBenefits && rawBenefits.length > 0 ? rawBenefits : [
             "Devotee Name & Gotra in Vedic Sankalp",
@@ -112,10 +139,15 @@ export default function PujaPackages({ pooja, pujaTitle }: PujaPackagesProps) {
                   {pkgDesc}
                 </p>
 
-                <div className="mt-4 flex items-baseline gap-1 border-b border-saffron-100 pb-4">
+                <div className="mt-4 flex items-baseline gap-2 border-b border-saffron-100 pb-4">
                   <span className="text-3xl sm:text-4xl font-extrabold text-slate-950">
                     {formatINR(pkg.price)}
                   </span>
+                  {pkg.originalPrice && pkg.originalPrice > pkg.price && (
+                    <span className="text-sm text-ink-soft line-through">
+                      {formatINR(pkg.originalPrice)}
+                    </span>
+                  )}
                   <span className="text-xs text-ink-soft font-medium">/ all-inclusive</span>
                 </div>
 

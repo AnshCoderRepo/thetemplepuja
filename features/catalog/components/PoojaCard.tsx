@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Calendar, Check, Clock, MapPin } from "lucide-react";
-import type { Pooja, Temple } from "@/lib/data";
+import type { Pooja, PoojaPackage, Temple } from "@/lib/data";
+import { resolveEffectivePackagesForPooja } from "@/lib/package-snapshots";
 import {
   getLocalizedPoojaDescription,
   getLocalizedPoojaTitle,
@@ -29,12 +31,19 @@ import {
 export interface PoojaCardProps {
   pooja: Pooja;
   temples?: Temple[];
+  packages?: PoojaPackage[];
+  highlightedPackageKey?: string;
 }
 
-export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardProps) {
+export default function PoojaCard({
+  pooja: p,
+  temples: propTemples,
+  packages: propPackages,
+  highlightedPackageKey,
+}: PoojaCardProps) {
   const { locale, t } = useI18n();
   const router = useRouter();
-  const { events } = useCatalog();
+  const { events, packages: catalogMasterPackages } = useCatalog();
   const schedule = getPoojaSchedule(p);
   const matchedEvent =
     events.find((event) => event.slug === p.slug) ||
@@ -89,16 +98,70 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
     t("card.prasad"),
   ];
 
+  const cardPackages = useMemo(() => {
+    if (Array.isArray(propPackages) && propPackages.length > 0) return propPackages;
+    return resolveEffectivePackagesForPooja(p, catalogMasterPackages);
+  }, [propPackages, p, catalogMasterPackages]);
+
+  const getPkgKey = (pkg: PoojaPackage, idx: number) =>
+    String(pkg.id || pkg.name || idx)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-");
+
+  const getLocalizedPkgName = (pkg: PoojaPackage) =>
+    locale === "hi" && pkg.hindiName
+      ? pkg.hindiName
+      : locale === "te" && pkg.teluguName
+      ? pkg.teluguName
+      : locale === "ta" && pkg.tamilName
+      ? pkg.tamilName
+      : pkg.name;
+
+  const [manualSelectedPkgKey, setManualSelectedPkgKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setManualSelectedPkgKey(null);
+  }, [highlightedPackageKey]);
+
+  const selectedPackage = useMemo(() => {
+    if (cardPackages.length === 0) return null;
+    if (manualSelectedPkgKey) {
+      const manual = cardPackages.find(
+        (pkg, idx) => getPkgKey(pkg, idx) === manualSelectedPkgKey
+      );
+      if (manual) return manual;
+    }
+    if (highlightedPackageKey) {
+      const matchedFilter = cardPackages.find(
+        (pkg) => pkg.name.trim().toLowerCase() === highlightedPackageKey
+      );
+      if (matchedFilter) return matchedFilter;
+    }
+    return cardPackages.find((pkg) => pkg.isPopular) || cardPackages[0];
+  }, [cardPackages, manualSelectedPkgKey, highlightedPackageKey]);
+
+  const selectedPkgKey = useMemo(() => {
+    if (!selectedPackage) return null;
+    const idx = cardPackages.indexOf(selectedPackage);
+    return getPkgKey(selectedPackage, idx >= 0 ? idx : 0);
+  }, [cardPackages, selectedPackage]);
+
+  const displayedPrice = selectedPackage ? selectedPackage.price : p.price;
+  const displayedOriginalPrice = selectedPackage?.originalPrice;
+
   const handleNavigateToPooja = () => {
     trackBookingStart({
       content_name: poojaTitle,
       content_ids: [p.slug],
-      value: p.price,
+      value: displayedPrice,
       currency: "INR",
     });
 
     if (p.ctaLink && p.ctaLink.trim()) {
       router.push(p.ctaLink.trim());
+    } else if (selectedPkgKey) {
+      router.push(`/puja/${p.slug}?package=${encodeURIComponent(selectedPkgKey)}#packages`);
     } else {
       router.push(`/puja/${p.slug}`);
     }
@@ -241,13 +304,64 @@ export default function PoojaCard({ pooja: p, temples: propTemples }: PoojaCardP
           </p>
         )}
 
+        {/* Interactive Packages Selector on Main Page Card */}
+        {cardPackages.length > 0 && (
+          <div
+            className="mt-3 space-y-1.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-ink-soft">
+              {locale === "hi"
+                ? "पैकेज चुनें"
+                : locale === "te"
+                ? "ప్యాకేజీ ఎంచుకోండి"
+                : locale === "ta"
+                ? "தொகுப்பைத் தேர்ந்தெடுக்கவும்"
+                : "Select Package"}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {cardPackages.map((pkg, idx) => {
+                const pkgKey = getPkgKey(pkg, idx);
+                const isSelected = selectedPkgKey === pkgKey;
+                return (
+                  <button
+                    key={pkgKey || idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setManualSelectedPkgKey(pkgKey);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-saffron-500 bg-saffron-50 text-saffron-900 ring-1 ring-saffron-400 shadow-2xs"
+                        : "border-saffron-200/80 bg-cream/40 text-ink-soft hover:border-saffron-300 hover:bg-saffron-50/50 hover:text-ink"
+                    }`}
+                  >
+                    <span className="truncate max-w-[130px]">{getLocalizedPkgName(pkg)}</span>
+                    <span className={isSelected ? "text-saffron-700" : "text-ink"}>
+                      • {formatINR(pkg.price)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#efe4d4] pt-3.5">
           <p className="min-w-0">
-            <span className="block text-[11px] font-medium text-ink-soft">
-              {t("book.priceFrom")}
+            <span className="block text-[11px] font-medium text-ink-soft truncate">
+              {selectedPackage ? getLocalizedPkgName(selectedPackage) : t("book.priceFrom")}
             </span>
-            <span className="font-display text-xl font-extrabold text-saffron-600 whitespace-nowrap">
-              {formatINR(p.price)}
+            <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-display text-xl font-extrabold text-saffron-600">
+                {formatINR(displayedPrice)}
+              </span>
+              {displayedOriginalPrice && displayedOriginalPrice > displayedPrice && (
+                <span className="text-xs text-ink-soft line-through">
+                  {formatINR(displayedOriginalPrice)}
+                </span>
+              )}
             </span>
           </p>
           <button

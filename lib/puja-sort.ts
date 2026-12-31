@@ -194,3 +194,35 @@ export function sortPoojasChronologically(
 
   return decorated.map((item) => item.pooja);
 }
+
+/**
+ * Sorts catalog pujas so newly created pujas (`createdAt`) appear FIRST (newest first),
+ * followed by remaining/legacy pujas sorted chronologically via `sortPoojasChronologically`.
+ */
+export function sortPoojasNewestFirstThenChronological(
+  list: Pooja[],
+  now: Date = new Date(),
+  todayISOOverride?: string
+): Pooja[] {
+  const withCreatedAt: { pooja: Pooja; ts: number; index: number }[] = [];
+  const legacyList: Pooja[] = [];
+
+  list.forEach((pooja, index) => {
+    const ts = pooja.createdAt ? Date.parse(pooja.createdAt) : NaN;
+    if (Number.isFinite(ts)) {
+      withCreatedAt.push({ pooja, ts, index });
+    } else {
+      legacyList.push(pooja);
+    }
+  });
+
+  withCreatedAt.sort((a, b) => {
+    if (b.ts !== a.ts) return b.ts - a.ts;
+    return a.index - b.index;
+  });
+
+  return [
+    ...withCreatedAt.map((item) => item.pooja),
+    ...sortPoojasChronologically(legacyList, now, todayISOOverride),
+  ];
+}

@@ -7,6 +7,11 @@ import {
   saveStandalonePackage,
 } from "@/lib/server-store";
 import type { StandalonePackage } from "@/lib/persistence";
+import {
+  buildMasterPackageUsageMap,
+  findPoojasUsingMasterPackage,
+  isMasterPackageEligibleForPooja,
+} from "@/lib/package-snapshots";
 import { broadcastRealtime } from "@/lib/realtime";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +42,32 @@ export async function GET(req: NextRequest) {
 
   try {
     const statusParam = req.nextUrl.searchParams.get("status");
-    const statusFilter = statusParam === "draft" || statusParam === "active" ? statusParam : undefined;
-    const packages = await getStandalonePackages(statusFilter);
+    const activeOnly = req.nextUrl.searchParams.get("activeOnly") === "1";
+    const poojaSlugParam = req.nextUrl.searchParams.get("poojaSlug");
+    const statusFilter =
+      activeOnly || statusParam === "active"
+        ? "active"
+        : statusParam === "draft"
+        ? "draft"
+        : undefined;
+
+    const rawPackages = await getStandalonePackages(statusFilter);
     const catalog = await getResolvedCatalog();
+    const usageMap = buildMasterPackageUsageMap(catalog.poojas || []);
+
+    const filteredPackages = poojaSlugParam !== null
+      ? rawPackages.filter((pkg) => isMasterPackageEligibleForPooja(pkg, poojaSlugParam))
+      : rawPackages;
+
+    const packages = filteredPackages.map((pkg) => {
+      const id = String(pkg.id || pkg._id || "");
+      const usedByPoojas = usageMap.get(id) || [];
+      return {
+        ...pkg,
+        usageCount: usedByPoojas.length,
+        usedByPoojas,
+      };
+    });
 
     return NextResponse.json(
       {
@@ -157,6 +185,21 @@ export async function DELETE(req: NextRequest) {
     const id = req.nextUrl.searchParams.get("id")?.trim();
     if (!id) {
       return NextResponse.json({ error: "Missing package ID parameter." }, { status: 400 });
+    }
+
+    const catalog = await getResolvedCatalog();
+    const usedByPoojas = findPoojasUsingMasterPackage(id, catalog.poojas || []);
+    if (usedByPoojas.length > 0) {
+      const count = usedByPoojas.length;
+      const noun = count === 1 ? "Pooja" : "Poojas";
+      return NextResponse.json(
+        {
+          error: `This package cannot be deleted because it is being used by ${count} ${noun}. Remove its associations from those Poojas before deleting it.`,
+          usageCount: count,
+          usedByPoojas,
+        },
+        { status: 409 }
+      );
     }
 
     const deleted = await deleteStandalonePackage(id);
